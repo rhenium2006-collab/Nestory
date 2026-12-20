@@ -1,79 +1,144 @@
-# Nestory
+# Nestory v0.2.0 Beta
 
-在 Mac 上收发文件、照片和文字。手机可以直接使用浏览器配对。仓库同时保留原生 iOS 相册备份和外接硬盘管理的开发版本。
+**Your Mac. Your storage. Your personal cloud.**
 
-## Mac 网页版快速上手
+Nestory is a self-hosted personal cloud that turns your Mac
+into a private space for storing, accessing, and sharing files
+across your devices.
 
-1. 打开 `Nestory-arm64.dmg`，将 Nestory 拖入 Applications，再从应用程序启动。当前为 Apple 芯片本地测试版，使用临时签名，未经 Apple 公证。请核实来源，不要全局关闭系统安全保护。
-2. 默认仅本机可访问。点击「网页连接 → 生成配对码 → 在 Mac 上打开网页」即可试用。安装包已内置运行环境，无需 Python、Xcode 或 .env。
-3. 在 Mac 和手机上连接[同一个 Tailscale 私网](https://tailscale.com/docs/how-to/quickstart)。核对界面显示的私网 IPv4 地址后开启手机访问，再生成配对码，用手机相机扫码或手动打开显示的网址。只在 Mac 端点「开启手机访问」会启用私网监听，重启 App 后需重新开启。
-4. 在 Mac 点「在 Finder 中打开」即可放入或取出文件。手机在网页中选择「文件」或「文字」。单个文件最大 2 GiB，上传过程中请保持浏览器打开。
+This release introduces a standalone macOS application with
+a built-in web server, making Nestory easier to install and
+use than ever before.
 
-[安装与手机连接说明](docs/安装与手机连接.txt) · [网页服务设计与打包](docs/architecture.md#mac-网页传输版)
+No Python installation, Xcode, or manual server configuration
+is required.
 
-网页端只共享指定目录顶层的普通文件和传输消息，不提供自动相册备份、整盘浏览或远程删除。使用 HTTP 和 Tailscale 私网，勿将 18765 端口直接转发到公网。
+## What's New
 
-## 项目结构
+### Standalone macOS Application
 
-```text
-Nestory/
-├── clients/
-│   ├── Nestory.xcodeproj   两个平台的 Xcode 入口
-│   ├── shared/                跨平台 API 数据模型
-│   ├── ios/                   iPhone 与 iPad 应用
-│   │   ├── Sources/           App、Core、Features
-│   │   ├── Resources/         图标与 Info.plist
-│   │   └── Tests/             备份队列测试
-│   └── macos/                 Mac 菜单栏管理应用
-│       ├── Sources/           App、Core、Features
-│       └── Resources/         图标与 Info.plist
-├── server/
-│   ├── desktop.py             安装版独立网页服务
-│   ├── web/                   浏览器界面
-│   ├── app/                   FastAPI 入口、公共层和业务模块
-│   ├── tests/                 服务端回归测试
-│   └── .env.example           本地配置模板
-├── scripts/                   Mac 打包与安装包测试
-└── docs/                      架构、接口与排查指南
-```
+- Install Nestory directly from a DMG package.
+- Built-in Python runtime and FastAPI server.
+- Automatic server startup when launching the application.
+- Menu bar integration for quick access.
+- No external runtime dependencies required.
 
-两个客户端都将程序入口放在 `App/`、平台服务放在 `Core/`、用户功能放在 `Features/`。修改两端共用的响应字段时，先看 [共享模型](clients/shared/APIModels.swift) 和 [接口速查](docs/architecture.md#api-速查)。
+### Built-in Web Interface
 
-## 开发模式 · 启动原生客户端服务
+- Access your Mac directly from a web browser.
+- Responsive interface for mobile and desktop devices.
+- No dedicated mobile application required for web transfers.
+- Upload and download files from a dedicated shared folder.
 
-在 Mac 上挂载外接盘并创建照片与文件备份目录。从仓库根目录运行下列命令。已有环境可跳过对应步骤。
+### QR Code Pairing
 
-```sh
-cd server
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-cp -n .env.example .env
-openssl rand -hex 32
-```
+- Connect your devices by scanning a QR code.
+- One-time pairing codes with a two-minute expiration.
+- Session-based authentication.
+- Disconnect all paired devices directly from your Mac.
 
-把最后一条命令生成的值填入 `server/.env` 的 `API_TOKEN` 并取消该行注释。按[配置模板](server/.env.example)修改挂载点和两个备份目录。使用 `../data` 时，服务工作目录应为 `server/`。
+### File & Text Transfer
 
-在 `server/` 中运行 `.venv/bin/python run.py`，然后检查 [本机健康接口](http://127.0.0.1:8000/api/v1/health)。开发服务监听所有网络接口，持有令牌的客户端可以管理整个外接卷，包括删除目录。请仅在可信网络使用，勿直接暴露到公网。
+- Upload photos, videos, documents, and other files.
+- Download shared files directly from your browser.
+- Send text and links between your Mac and mobile devices.
+- Support for multiple file uploads.
+- Automatic filename conflict handling.
+- Support for individual files up to 2 GiB.
 
-## 开发模式 · 构建应用
+### Privacy & Remote Access
 
-用支持 iOS 27.2 SDK 和当前工程格式的 Xcode 打开 [Nestory.xcodeproj](clients/Nestory.xcodeproj)，选择对应 Scheme。
+- Local-only access by default.
+- Optional private network access through Tailscale.
+- No public IP address or router port forwarding required.
+- Files remain stored on your Mac.
+- Web access is restricted to a dedicated shared folder.
 
-| Scheme | 平台 | 首次运行 |
-| --- | --- | --- |
-| `Nestory-iOS` | iOS 27.2+ | 真机安装前在 Signing & Capabilities 选择自己的团队。打开设置，填写手机可访问的 Mac 地址（例如 `http://macmini.local:8000/api/v1`）和同一个令牌。 |
-| `Nestory-macOS` | macOS 14+ | 选择 My Mac。默认读取构建时仓库里的 `server/.env`，可用 `NESTORY_ROOT` 指定其他仓库路径。 |
+## Installation
 
-使用自己的签名团队时，可按需改用唯一的 Bundle Identifier。更换标识会改变应用的数据容器。Mac 的服务启停按钮依赖本机 LaunchAgent，手动启动服务可直接使用 HTTP 功能。详见[运行与排查](docs/architecture.md#本地运行与排查)。
+1. Download `Nestory-arm64.dmg` from the Assets section below.
+2. Open the DMG file.
+3. Drag Nestory into your Applications folder.
+4. Launch Nestory.
+5. Open the Web Connection section.
+6. Generate a pairing code and connect your device.
 
-## 测试与文档
+## Remote Access
 
-从仓库根目录运行以下测试。它们使用临时数据，不操作真实相册或备份盘。
+To access Nestory from outside your local network:
 
-```sh
-(cd server && .venv/bin/python -B -m unittest discover -s tests -v)
-swiftc clients/ios/Sources/Core/BackupQueue.swift clients/ios/Tests/BackupQueueTests.swift -o /tmp/nestory-queue-tests
-/tmp/nestory-queue-tests
-```
+1. Install Tailscale on your Mac and mobile device.
+2. Connect both devices to the same Tailscale network.
+3. Enable mobile access in Nestory.
+4. Generate a pairing QR code.
+5. Scan the QR code with your mobile device.
+6. Start transferring files directly from your browser.
 
-[架构与数据流](docs/architecture.md) · [备份队列](docs/architecture.md#iphone-备份队列) · [后台运行和断点恢复](docs/architecture.md#iphone-长时间备份)
+Download Tailscale:
+https://tailscale.com/download
+
+## System Requirements
+
+- macOS 14.0 or later
+- Apple Silicon Mac (M1 or newer)
+- A modern web browser
+- Tailscale for remote access
+
+## Downloads
+
+| File | Description |
+|------|-------------|
+| Nestory-arm64.dmg | macOS installer for Apple Silicon |
+| Nestory-arm64.dmg.sha256 | SHA-256 checksum for integrity verification |
+
+## Known Limitations
+
+- This is a beta release.
+- The application is ad-hoc signed and has not been
+  notarized by Apple. macOS Gatekeeper may prevent it
+  from opening.
+- Intel-based Macs are not supported by this build.
+- The maximum individual file size is 2 GiB.
+- Browser-based transfers require the browser to remain open.
+- Automatic photo backup is not available through the
+  web interface.
+- The Mac must remain awake and connected to the network
+  for remote access.
+- Remote access over Tailscale requires further real-device
+  testing.
+
+## Security Notice
+
+Nestory is designed for use on trusted private networks.
+
+Do not expose the web server directly to the public Internet.
+Use Tailscale for remote access, and only pair devices
+you trust.
+
+All paired devices share access to the same web transfer
+folder and recent text messages.
+
+## Roadmap
+
+- [ ] English localization
+- [ ] Automatic application updates
+- [ ] Custom storage directory selection
+- [ ] Improved mobile web experience
+- [ ] Resumable browser uploads
+- [ ] Device management
+- [ ] Intel Mac support
+- [ ] Apple Developer ID signing and notarization
+- [ ] Enhanced photo and video management
+
+## Feedback
+
+Bug reports, feature requests, and contributions are welcome.
+
+If you encounter any issues, please open a GitHub Issue
+with your macOS version, device information, and steps
+to reproduce the problem.
+
+---
+
+Built for people who want to keep their data on their
+own devices.
