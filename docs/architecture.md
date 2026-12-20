@@ -2,6 +2,23 @@
 
 iPhone 负责选择、上传和浏览文件。Mac 上的 FastAPI 服务负责鉴权、读写硬盘和维护索引。macOS 菜单栏应用通过本机 HTTP 接口查看状态和传输记录，通过 launchctl 控制服务。两个客户端都依赖服务端，文件最终存放位置由所用接口决定。
 
+## Mac 网页传输版
+
+使用 [打包脚本](../scripts/build-macos.sh) 生成的 DMG 包含独立的 [网页服务](../server/desktop.py) 和 [前端资源](../server/web)。[EmbeddedServer.swift](../clients/macos/Sources/Core/EmbeddedServer.swift) 启动内置程序，通过匿名管道传入本次运行的管理凭证。管道关闭后服务退出。直接通过 Xcode 运行未包含该程序的目标时，继续使用原服务管理模式。
+
+- 默认绑定 `127.0.0.1:18765`。用户确认后额外绑定检测到的唯一 utun 私网 IPv4 地址（100.64.0.0/10）。地址消失时退回本机模式。地址检测不能证明网络归属，需与 Tailscale 客户端核对。连接异常时检查两端是否在线、私网访问策略是否允许 TCP 18765，以及 macOS 防火墙是否允许应用接收连接。
+- 配对码随机生成，有效期 120 秒，限 6 次尝试，成功后失效。二维码使用 URL 片段，网页配对后使用当前标签页的会话凭证，最多 12 小时。重启服务断开所有设备。所有配对设备均可读取同一组文件和最近文字消息。
+- 数据保存在 `~/Library/Application Support/Nestory/`。Shared 目录内的文件与原生版的备份目录互相独立。网页服务没有加载原生版的硬盘管理路由。关闭窗口保留菜单栏和服务，退出应用或 Mac 休眠会影响连接。
+- 开发者在安装完整 Xcode 和 Python 3.13 的 Mac 上从仓库根目录执行以下命令。脚本在临时目录创建虚拟环境，使用 PyInstaller 嵌入服务，生成当前架构的安装包和校验值。运行测试时使用临时目录和随机回环端口。
+
+```sh
+NESTORY_PYTHON=/opt/homebrew/bin/python3.13 scripts/build-macos.sh
+(cd dist && shasum -a 256 -c Nestory-arm64.dmg.sha256)
+python3 scripts/test-desktop.py /Applications/Nestory.app/Contents/Helpers/NestoryServer
+```
+
+下面的 8000 端口、原生相册备份和 LaunchAgent 说明适用于原生客户端开发模式。
+
 ## 从哪里读起
 
 | 想了解的部分 | 入口与职责 |

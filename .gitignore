@@ -28,3 +28,4 @@ build/
 
 # Workspace metadata recreated by an open pre-migration Xcode window
 /ios/*.xcodeproj/project.xcworkspace/
+/dist/

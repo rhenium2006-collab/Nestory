@@ -22,6 +22,39 @@ final class NestoryManager: ObservableObject {
     @Published var mainTab = 0
     @Published var copiedFeedId: String?
 
+    let embedded = EmbeddedServer()
+    var standalone: Bool { embedded.bundled }
+    @Published var tunnel = ""
+    @Published var candidate: String?
+    @Published var pairCode = ""
+    @Published var pairHint = ""
+    var pageURL: String { "http://\(tunnel.isEmpty ? "127.0.0.1" : tunnel):\(port)" }
+
+    func changeTunnel(_ address: String) async {
+        guard !isBusy, standalone else { return }
+        tunnel = address
+        await restartService()
+    }
+
+    func generateCode() async {
+        guard standalone, isServiceRunning else { return }
+        var req = URLRequest(url: URL(string: apiBase + "/pair/new")!)
+        req.httpMethod = "POST"
+        req.setValue("Bearer " + apiToken, forHTTPHeaderField: "Authorization")
+        do {
+            let (data, _) = try await URLSession.shared.data(for: req)
+            guard let code = try JSONDecoder().decode([String:String].self, from: data)["code"] else {
+                throw URLError(.badServerResponse)
+            }
+            pairCode = code
+            pairHint = "一次有效 · 2 分钟后过期"
+            Task {
+                try? await Task.sleep(for: .seconds(120))
+                if pairCode == code { pairCode = ""; pairHint = "配对码已过期，请重新生成" }
+            }
+        } catch { pairHint = "生成失败，请检查网页服务" }
+    }
+
     let projectRoot: String = {
         let environment = ProcessInfo.processInfo.environment
         if let configured = environment["NESTORY_ROOT"] ?? environment["MACMINIHUB_ROOT"], !configured.isEmpty {
@@ -37,12 +70,13 @@ final class NestoryManager: ObservableObject {
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Nestory").path
     }()
-    private let port = UInt16(ProcessInfo.processInfo.environment["NESTORY_PORT"]
+    private var port: UInt16 { standalone ? embedded.port : legacyPort }
+    private let legacyPort = UInt16(ProcessInfo.processInfo.environment["NESTORY_PORT"]
         ?? ProcessInfo.processInfo.environment["MACMINIHUB_PORT"] ?? "") ?? 8000
     private var apiBase: String { "http://127.0.0.1:\(port)/api/v1" }
     var envPath: String { "\(projectRoot)/server/.env" }
-    var outLogPath: String { "\(projectRoot)/data/logs/server.out.log" }
-    var errLogPath: String { "\(projectRoot)/data/logs/server.err.log" }
+    var outLogPath: String { standalone ? embedded.home.appendingPathComponent("server.out.log").path : "\(projectRoot)/data/logs/server.out.log" }
+    var errLogPath: String { standalone ? embedded.home.appendingPathComponent("server.err.log").path : "\(projectRoot)/data/logs/server.err.log" }
     private var agentLabel: String {
         let directory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
         let legacy = "com.junlai.macminihub"
@@ -58,6 +92,7 @@ final class NestoryManager: ObservableObject {
             .appendingPathComponent("Library/LaunchAgents/" + agentLabel + ".plist").path
     }
     var dropDirPath: String {
+        if standalone { return embedded.home.appendingPathComponent("Shared").path }
         let downloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
         let legacy = downloads.appendingPathComponent("MacMiniDrop").path
         let current = downloads.appendingPathComponent("NestoryDrop").path
@@ -68,8 +103,13 @@ final class NestoryManager: ObservableObject {
     private var timer: Timer?
 
     init() {
-        loadEnv()
-        Task { await refreshAll() }
+        if standalone {
+            mainTab = 2
+            Task { await startService() }
+        } else {
+            loadEnv()
+            Task { await refreshAll() }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 await self?.refreshStatusOnly()
@@ -78,6 +118,7 @@ final class NestoryManager: ObservableObject {
     }
 
     func loadEnv() {
+        guard !standalone else { return }
         guard let content = try? String(contentsOfFile: envPath, encoding: .utf8) else { return }
         for line in content.components(separatedBy: .newlines) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -94,6 +135,33 @@ final class NestoryManager: ObservableObject {
     }
 
     func refreshStatusOnly() async {
+        if standalone {
+            let ip = EmbeddedServer.tunnelIP()
+            if candidate != ip { candidate = ip }
+            if !tunnel.isEmpty && candidate != tunnel && !isBusy {
+                await changeTunnel("")
+                return
+            }
+            servicePID = embedded.pid
+            guard embedded.running else {
+                isServiceRunning = false
+                if !isBusy && statusMessage != "已停止" { statusMessage = "服务未启动，请检查端口 18765 或日志" }
+                return
+            }
+            var req = URLRequest(url: URL(string: apiBase + "/health")!, timeoutInterval: 2)
+            req.setValue("Bearer " + apiToken, forHTTPHeaderField: "Authorization")
+            guard let (data, _) = try? await URLSession.shared.data(for: req),
+                  let health = try? JSONDecoder().decode(HealthResponse.self, from: data) else {
+                isServiceRunning = false
+                statusMessage = "等待网页服务启动…"
+                return
+            }
+            isServiceRunning = true
+            storage = health.storage
+            statusMessage = tunnel.isEmpty ? "仅本机访问" : "已开启私网访问"
+            await fetchFeed()
+            return
+        }
         let launchInfo = await runProcess("/bin/launchctl", args: ["list"])
         var foundRunning = false
         var pidStr = "-"
@@ -147,7 +215,29 @@ final class NestoryManager: ObservableObject {
         }
     }
 
+    private func controlEmbedded(start: Bool, restart: Bool = false) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        pairCode = ""
+        pairHint = ""
+        isServiceRunning = false
+        if !start || restart {
+            statusMessage = "正在停止…"
+            await embedded.stop()
+        }
+        if !start { statusMessage = "已停止"; return }
+        do {
+            try embedded.start(address: tunnel)
+            apiToken = embedded.secret
+            statusMessage = "正在启动网页服务…"
+            try? await Task.sleep(for: .milliseconds(900))
+            await refreshAll()
+        } catch { statusMessage = error.localizedDescription }
+    }
+
     func startService() async {
+        if standalone { await controlEmbedded(start: true); return }
         isBusy = true
         defer { isBusy = false }
         _ = await runProcess("/bin/launchctl", args: ["load", plistPath])
@@ -156,6 +246,7 @@ final class NestoryManager: ObservableObject {
     }
 
     func stopService() async {
+        if standalone { await controlEmbedded(start: false); return }
         isBusy = true
         defer { isBusy = false }
         _ = await runProcess("/bin/launchctl", args: ["unload", plistPath])
@@ -164,6 +255,7 @@ final class NestoryManager: ObservableObject {
     }
 
     func restartService() async {
+        if standalone { await controlEmbedded(start: true, restart: true); return }
         isBusy = true
         defer { isBusy = false }
         _ = await runProcess("/bin/launchctl", args: ["unload", plistPath])
@@ -179,8 +271,12 @@ final class NestoryManager: ObservableObject {
     }
 
     func clearLogs() {
-        try? "".write(toFile: outLogPath, atomically: true, encoding: .utf8)
-        try? "".write(toFile: errLogPath, atomically: true, encoding: .utf8)
+        for path in [outLogPath, errLogPath] {
+            if let handle = FileHandle(forWritingAtPath: path) {
+                try? handle.truncate(atOffset: 0)
+                try? handle.close()
+            }
+        }
         refreshLogs()
     }
 

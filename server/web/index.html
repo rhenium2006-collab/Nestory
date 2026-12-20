@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f1">
+<title>Nestory · 私人传输空间</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#176451"/><path d="M10 28V12l20 16V12M10 20l10 8" fill="none" stroke="#ceefac" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>Nestory</div><button id="logout" hidden>断开连接</button></header>
+<section id="login">
+<p class="eyebrow">PRIVATE TRANSFER</p><h1>连接你的 Mac</h1>
+<p>在 Mac 上打开 Nestory 的「网页连接」，生成一次性配对码。</p>
+<form id="pair"><label for="code">配对码</label><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入 12 位配对码" maxlength="15" required>
+<button class="primary">连接 Mac</button></form>
+</section>
+<section id="space" hidden>
+<div class="status">已连接 · Mac 共享空间</div>
+<h1>收发文件与文字</h1>
+<nav><button id="filesTab" aria-pressed="true">文件</button><button id="textTab" aria-pressed="false">文字</button></nav>
+<div id="files">
+<button class="upload" id="choose" type="button"><span>↑</span><b>发送到 Mac</b><small>选择照片、视频或文件 · 每个最多 2 GiB</small></button>
+<input id="picker" type="file" multiple hidden>
+<progress id="progress" max="100" hidden></progress>
+<div class="heading"><h2>共享文件 <span id="total"></span></h2><button id="refresh">刷新</button></div>
+<div id="list"></div>
+</div>
+<div id="texts" hidden>
+<form id="send"><textarea id="message" rows="4" maxlength="10000" placeholder="粘贴文字或链接…" aria-label="消息" required></textarea><button class="primary">发送到 Mac</button></form>
+<div class="heading"><h2>最近消息</h2><button id="reload">刷新</button></div>
+<div id="history"></div>
+</div></section>
+<p role="status" id="notice"></p>
+<footer>Nestory · 保存在你的 Mac 上</footer>
+</main></body></html>

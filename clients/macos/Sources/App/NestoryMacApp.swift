@@ -50,12 +50,14 @@ struct NestoryMacApp: App {
 
                 Divider()
 
-                Button("打开照片备份目录") { manager.openFolder("/Volumes/DataHub/PhotoBackup") }
+                if !manager.standalone {
+                    Button("打开照片备份目录") { manager.openFolder("/Volumes/DataHub/PhotoBackup") }
+                }
                 Button("打开隔空快传目录") { manager.openFolder(manager.dropDirPath) }
 
                 Divider()
 
-                Button("退出界面（不影响后台服务）") {
+                Button(manager.standalone ? "退出 Nestory 并停止网页服务" : "退出界面（不影响后台服务）") {
                     NSApp.terminate(nil)
                 }
             }

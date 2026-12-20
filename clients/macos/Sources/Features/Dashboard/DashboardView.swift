@@ -7,7 +7,9 @@ struct DashboardView: View {
         VStack(spacing: 0) {
             topBar
             Divider()
-            if manager.mainTab == 0 {
+            if manager.standalone && manager.mainTab == 2 {
+                WebConnectionView(manager: manager)
+            } else if manager.mainTab == 0 {
                 transferAssistantView
             } else {
                 serviceControlView
@@ -34,11 +36,12 @@ struct DashboardView: View {
             Spacer()
 
             Picker("", selection: $manager.mainTab) {
-                Text("文件传输助手").tag(0)
+                if manager.standalone { Text("网页连接").tag(2) }
+                Text("传输助手").tag(0)
                 Text("服务与日志").tag(1)
             }
             .pickerStyle(.segmented)
-            .frame(width: 230)
+            .frame(width: manager.standalone ? 280 : 230)
 
             Spacer()
 
@@ -93,7 +96,7 @@ struct DashboardView: View {
                             Text("暂无传输与操作记录")
                                 .font(.headline)
                                 .foregroundStyle(.secondary)
-                            Text("手机端发送文本、投送文件、备份照片或管理文件夹时，这里会像微信文件传输助手一样实时显示。")
+                            Text(manager.standalone ? "手机在网页发送的文件和文字会出现在这里。把文件放进共享文件夹，手机就能下载。" : "手机端的传输和备份记录会显示在这里。")
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                                 .multilineTextAlignment(.center)
@@ -144,12 +147,14 @@ struct DashboardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 headerCard
-                HStack(alignment: .top, spacing: 16) {
-                    storageCard
-                    statsCard
+                if !manager.standalone {
+                    HStack(alignment: .top, spacing: 16) {
+                        storageCard
+                        statsCard
+                    }
+                    quickActionsCard
+                    tokenCard
                 }
-                quickActionsCard
-                tokenCard
                 logsCard
             }
             .padding(20)
