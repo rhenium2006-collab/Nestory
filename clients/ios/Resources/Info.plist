@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array><string>$(PRODUCT_BUNDLE_IDENTIFIER).backup.*</string></array>
+    <key>UIBackgroundModes</key>
+    <array><string>processing</string></array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>连接 Mac 以备份照片和传输文件</string>
+	<key>CFBundleDisplayName</key>
+	<string>Nestory</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

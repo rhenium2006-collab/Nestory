@@ -1,0 +1,30 @@
+# Local runtime, configuration and private workspaces
+/data/
+/.local/
+.env
+.env.*
+!.env.example
+*.local.xcconfig
+LocalSettings.plist
+.vscode/
+.DS_Store
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Apple tooling
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+build/
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.p12
+
+# Workspace metadata recreated by an open pre-migration Xcode window
+/ios/*.xcodeproj/project.xcworkspace/
