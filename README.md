@@ -4,7 +4,7 @@ Send files, photos and messages between your Mac and a browser. Files stay on yo
 
 ## Get started
 
-1. Drag Nestory from the DMG to Applications. The Apple silicon build is ad hoc signed and has not been notarized. Verify the source and checksum before opening it.
+1. Drag Nestory from the DMG to Applications. The Apple silicon build is ad hoc signed and has not been notarized. Verify the source before opening it.
 2. Open **Web Access**. To try it locally, select **Generate code**, then **Open in browser**.
 3. To connect a phone, join the same [Tailscale network](https://tailscale.com/download) on both devices. Verify the Mac’s private address, select **Enable phone access**, then generate a code and scan the QR code.
 4. Use **Files** or **Messages** in the browser. Select **Open in Finder** on the Mac to share files.

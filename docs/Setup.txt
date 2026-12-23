@@ -1,7 +1,7 @@
 Nestory for Mac
 
 Drag Nestory to Applications and open it. This Apple silicon build is
-ad hoc signed and has not been notarized. Verify the source and checksum
+ad hoc signed and has not been notarized. Verify the source
 before opening it. Keep macOS security protections enabled.
 
 Pair a browser

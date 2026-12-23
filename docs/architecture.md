@@ -8,12 +8,11 @@ The helper listens on 127.0.0.1:18765. Phone access adds a single detected tunne
 
 Codes expire after two minutes or six attempts. Each code pairs one browser tab for up to 12 hours. Restarting the service ends all sessions. Browsers share recent messages and top-level files in ~/Library/Application Support/Nestory/Shared/. The helper excludes native backup and drive management routes.
 
-Build with Xcode and Python 3.13. Run the helper test against an installed copy.
+Build with Xcode and Python 3.13. Open dist/Nestory.app directly for local use. Distribute the DMG.
 
 ```sh
 scripts/build-macos.sh
-(cd dist && shasum -a 256 -c Nestory-arm64.dmg.sha256)
-python3 scripts/test-desktop.py /Applications/Nestory.app/Contents/Helpers/NestoryServer
+python3 scripts/test-desktop.py dist/Nestory.app/Contents/Helpers/NestoryServer
 ```
 
 ## Native development server

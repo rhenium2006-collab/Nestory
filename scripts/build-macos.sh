@@ -31,4 +31,8 @@ cp docs/Setup.txt "$stage/"
 ln -s /Applications "$stage/Applications"
 hdiutil create -ov -format UDZO -volname Nestory -srcfolder "$stage" "$PWD/dist/Nestory-$(uname -m).dmg"
 hdiutil verify "$PWD/dist/Nestory-$(uname -m).dmg"
-(cd dist && shasum -a 256 "Nestory-$(uname -m).dmg" > "Nestory-$(uname -m).dmg.sha256")
+# Export the same signed bundle as the disk image, including its helper.
+if [[ -e dist/Nestory.app ]]; then
+  mv dist/Nestory.app "$stage/previous.app"
+fi
+mv "$app" dist/Nestory.app
