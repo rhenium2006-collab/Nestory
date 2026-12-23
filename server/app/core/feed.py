@@ -39,7 +39,7 @@ def append_feed_event(
     file_path: Optional[str] = None,
     file_size: Optional[int] = None,
 ) -> dict:
-    """记录手机与 Mac 之间的传输与操作事件，供 Mac 端传输助手时间线展示。"""
+    """Record a transfer or file operation."""
     entry = {
         "id": uuid.uuid4().hex[:12],
         "direction": direction,

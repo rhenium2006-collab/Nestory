@@ -34,3 +34,5 @@ article p{white-space:pre-wrap;color:inherit;margin:6px 0}
 #notice:not(:empty){position:sticky;bottom:16px;background:#183f34;color:white;padding:12px 16px;border-radius:14px}
 progress{width:100%;accent-color:#176451}
 footer{text-align:center;font-size:12px;margin-top:44px}
+header{flex-wrap:wrap}
+#language{margin-left:auto;font:inherit;color:#176451;background:transparent;border:1px solid #b6c9bf;border-radius:10px;padding:6px}

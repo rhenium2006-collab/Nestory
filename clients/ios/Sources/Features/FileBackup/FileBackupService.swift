@@ -24,7 +24,7 @@ private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate {
 final class FileBackupService: ObservableObject {
     private static let targetFolderKey = "file_backup_target_folder"
 
-    @Published var statusText: String = "选择一个或多个文件备份到 Mac"
+    @Published var statusText: StatusMessage = StatusMessage("Select files to back up to your Mac", "选择一个或多个文件备份到 Mac")
     @Published var isUploading: Bool = false
     @Published var uploadProgress: Double = 0
     @Published var targetFolder: String = UserDefaults.standard.string(forKey: FileBackupService.targetFolderKey) ?? "" {
@@ -56,8 +56,8 @@ final class FileBackupService: ObservableObject {
 
             do {
                 statusText = total > 1
-                    ? "正在上传 (\(index + 1)/\(total))：\(fileURL.lastPathComponent)..."
-                    : "正在上传：\(fileURL.lastPathComponent)..."
+                    ? StatusMessage("Uploading \(index + 1) of \(total): \(fileURL.lastPathComponent)…", "正在上传 (\(index + 1)/\(total))：\(fileURL.lastPathComponent)...")
+                    : StatusMessage("Uploading \(fileURL.lastPathComponent)…", "正在上传：\(fileURL.lastPathComponent)...")
                 uploadProgress = 0
 
                 let boundary = "Boundary-\(UUID().uuidString)"
@@ -87,28 +87,27 @@ final class FileBackupService: ObservableObject {
                 let (data, response) = try await session.upload(for: request, fromFile: tempMultipartURL)
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                     let code = (response as? HTTPURLResponse)?.statusCode ?? -1
-                    let body = String(data: data, encoding: .utf8) ?? ""
-                    statusText = "失败(\(code))：\(body)"
+                    statusText = .serverError(data, code: code)
                     failCount += 1
                     continue
                 }
                 successCount += 1
             } catch {
                 failCount += 1
-                statusText = "上传出错：\(error.localizedDescription)"
+                statusText = StatusMessage("Upload failed: \(error.localizedDescription)", "上传出错：\(error.localizedDescription)")
             }
         }
 
         uploadProgress = 1.0
         let destDisplay = trimmedTarget.isEmpty
-            ? "DataHub/FileBackup"
-            : (trimmedTarget == "." ? "DataHub 根目录" : "DataHub/\(trimmedTarget)")
+            ? localized("default folder", "默认文件夹")
+            : (trimmedTarget == "." ? localized("drive root", "硬盘根目录") : "/\(trimmedTarget)")
         if failCount == 0 {
             statusText = total > 1
-                ? "批量备份完成！共 \(successCount) 个文件已存至 \(destDisplay)"
-                : "上传成功！已存至 \(destDisplay)"
+                ? StatusMessage("Saved \(successCount) files to \(destDisplay)", "批量备份完成！共 \(successCount) 个文件已存至 \(destDisplay)")
+                : StatusMessage("Saved to \(destDisplay)", "上传成功！已存至 \(destDisplay)")
         } else {
-            statusText = "完成：成功 \(successCount) 个，失败 \(failCount) 个"
+            statusText = StatusMessage("Succeeded: \(successCount) · Failed: \(failCount)", "完成：成功 \(successCount) 个，失败 \(failCount) 个")
         }
     }
 }

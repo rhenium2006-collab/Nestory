@@ -26,7 +26,7 @@ async def upload_file(
     file: UploadFile = File(...),
     target_dir: Optional[str] = Form(None),
 ):
-    """流式接收任意文件并保存到外接硬盘；未指定 target_dir 时默认存至 FileBackup/YYYY/MM"""
+    """Stream a file to the selected folder or FileBackup/YYYY/MM."""
     check_external_storage()
 
     safe_name = Path(file.filename or "unnamed.bin").name
@@ -59,7 +59,7 @@ async def upload_file(
     append_feed_event(
         direction="phone_to_mac",
         kind="file_backup",
-        title="备份文件到硬盘",
+        title="File backup",
         content=rel_saved,
         file_path=str(final_path.resolve()),
         file_size=file_size,
@@ -72,7 +72,7 @@ def list_files(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
-    """分页浏览 FileBackup 目录中已备份的文件"""
+    """List files in FileBackup by page."""
     check_external_storage()
     root_dir = settings.FILE_BACKUP_DIR
     if not root_dir.exists():
@@ -98,7 +98,7 @@ def list_files(
 
 @router.get("/download")
 def download_file(path: str = Query(..., description="Relative path under FileBackup")):
-    """下载 FileBackup 中的指定文件"""
+    """Download a file from FileBackup."""
     check_external_storage()
     root_dir = settings.FILE_BACKUP_DIR.resolve()
     target_path = (root_dir / path).resolve()
@@ -118,19 +118,19 @@ def create_directory(
     parent_path: str = Body("", embed=True),
     name: str = Body(..., embed=True),
 ):
-    """在挂载硬盘指定目录下新建文件夹"""
+    """Create a folder on the mounted drive."""
     check_external_storage()
     clean_name = Path(name.strip()).name
     if not clean_name or clean_name in {".", ".."} or clean_name.startswith("."):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件夹名称不合法")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid folder name")
 
     parent_dir = _resolve_volume_path(parent_path)
     if not parent_dir.exists() or not parent_dir.is_dir():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="父目录不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent folder not found")
 
     new_dir = parent_dir / clean_name
     if new_dir.exists():
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="同名文件夹已存在")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Folder already exists")
 
     new_dir.mkdir(parents=False, exist_ok=False)
     root_dir = settings.EXTERNAL_VOLUME_PATH.resolve()
@@ -138,8 +138,8 @@ def create_directory(
     append_feed_event(
         direction="phone_to_mac",
         kind="action",
-        title="新建文件夹",
-        content=f"DataHub/{rel}",
+        title="New folder",
+        content=f"{root_dir.name}/{rel}",
         file_path=str(new_dir),
     )
     return {"status": "created", "relative_path": rel, "name": clean_name}
@@ -150,27 +150,27 @@ def rename_item(
     path: str = Body(..., embed=True),
     new_name: str = Body(..., embed=True),
 ):
-    """重命名硬盘中的文件或文件夹"""
+    """Rename a file or folder."""
     check_external_storage()
     root_dir = settings.EXTERNAL_VOLUME_PATH.resolve()
     target = _resolve_volume_path(path)
     if target == root_dir or not target.exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
 
     clean_name = Path(new_name.strip()).name
     if not clean_name or clean_name in {".", ".."} or clean_name.startswith("."):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="新名称不合法")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid name")
 
     dest = target.parent / clean_name
     if dest.exists():
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="目标名称已存在")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Name already in use")
 
     target.rename(dest)
     rel = str(dest.relative_to(root_dir))
     append_feed_event(
         direction="phone_to_mac",
         kind="action",
-        title="重命名",
+        title="Rename",
         content=f"{path} → {clean_name}",
         file_path=str(dest),
     )
@@ -179,12 +179,12 @@ def rename_item(
 
 @router.delete("/item")
 def delete_item(path: str = Query(..., description="Relative path under EXTERNAL_VOLUME_PATH")):
-    """删除硬盘中的指定文件或文件夹"""
+    """Delete a file or folder and its contents."""
     check_external_storage()
     root_dir = settings.EXTERNAL_VOLUME_PATH.resolve()
     target = _resolve_volume_path(path)
     if target == root_dir or not target.exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
 
     if target.is_dir():
         shutil.rmtree(target)
@@ -193,8 +193,8 @@ def delete_item(path: str = Query(..., description="Relative path under EXTERNAL
     append_feed_event(
         direction="phone_to_mac",
         kind="action",
-        title="删除项目",
-        content=f"DataHub/{path}",
+        title="Item deleted",
+        content=f"{root_dir.name}/{path}",
     )
     return {"status": "deleted", "relative_path": path}
 
@@ -214,7 +214,7 @@ def _resolve_volume_path(rel_path: str) -> Path:
 
 @router.get("/browse")
 def browse_volume(path: str = Query("", description="Relative path under EXTERNAL_VOLUME_PATH")):
-    """像 Finder 一样按目录浏览外接硬盘 (DataHub) 内容（os.scandir 高速扫描）"""
+    """Browse a folder on the mounted drive."""
     root_dir = settings.EXTERNAL_VOLUME_PATH.resolve()
     if not os.path.ismount(root_dir):
         raise HTTPException(
@@ -233,7 +233,7 @@ def browse_volume(path: str = Query("", description="Relative path under EXTERNA
     except PermissionError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="macOS 权限受限：请在 Mac 系统设置 -> 隐私与安全性 -> 完全磁盘访问权限（或可移动宗卷）中允许 Python 访问外接硬盘。",
+            detail="Allow Python to access removable volumes under Privacy & Security in System Settings.",
         )
 
     prefix_rel = "" if target_dir == root_dir else str(target_dir.relative_to(root_dir))
@@ -289,7 +289,7 @@ def browse_volume(path: str = Query("", description="Relative path under EXTERNA
 
 @router.get("/raw")
 def download_volume_file(path: str = Query(..., description="Relative path under EXTERNAL_VOLUME_PATH")):
-    """读取或下载外接硬盘 (DataHub) 中的任意文件"""
+    """Read or download a file from the mounted drive."""
     check_external_storage()
     root_dir = settings.EXTERNAL_VOLUME_PATH.resolve()
     target_path = _resolve_volume_path(path)

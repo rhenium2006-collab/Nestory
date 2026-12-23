@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FolderPickerView: View {
+    @Environment(\.locale) private var locale
     @Binding var selectedPath: String
     let currentPath: String
     let onDone: () -> Void
@@ -35,7 +36,7 @@ struct FolderPickerView: View {
                     onDone()
                 } label: {
                     Label(
-                        currentPath.isEmpty ? "选择根目录 (DataHub)" : "备份到当前文件夹：\(currentPath)",
+                        currentPath.isEmpty ? localized("Select drive root", "选择根目录") : localized("Back up to \(currentPath)", "备份到当前文件夹：\(currentPath)"),
                         systemImage: "checkmark.circle.fill"
                     )
                     .font(.body.bold())
@@ -47,16 +48,16 @@ struct FolderPickerView: View {
                         selectedPath = ""
                         onDone()
                     } label: {
-                        Label("恢复默认位置 (FileBackup/年月)", systemImage: "arrow.uturn.backward")
+                        Label(localized("Use default folder (FileBackup/YYYY/MM)", "恢复默认位置 (FileBackup/年月)"), systemImage: "arrow.uturn.backward")
                     }
                 }
             }
 
-            Section("子文件夹") {
+            Section(localized("Subfolders", "子文件夹")) {
                 if isLoading && folders.isEmpty {
                     HStack {
                         Spacer()
-                        ProgressView("正在读取目录...")
+                        ProgressView(localized("Loading folders…", "正在读取目录..."))
                         Spacer()
                     }
                 } else if let error = errorMessage {
@@ -64,7 +65,7 @@ struct FolderPickerView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else if folders.isEmpty {
-                    Text("没有子文件夹")
+                    Text(localized("No subfolders", "没有子文件夹"))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(folders) { folder in
@@ -81,12 +82,12 @@ struct FolderPickerView: View {
                 }
             }
         }
-        .navigationTitle(currentPath.isEmpty ? "选择备份位置" : (currentPath as NSString).lastPathComponent)
+        .navigationTitle(currentPath.isEmpty ? localized("Choose backup folder", "选择备份位置") : (currentPath as NSString).lastPathComponent)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if currentPath.isEmpty {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { onDone() }
+                    Button(localized("Cancel", "取消")) { onDone() }
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -98,12 +99,12 @@ struct FolderPickerView: View {
                 }
             }
         }
-        .alert("新建文件夹", isPresented: $showNewFolderAlert) {
-            TextField("文件夹名称", text: $newFolderName)
-            Button("创建") {
+        .alert(localized("New folder", "新建文件夹"), isPresented: $showNewFolderAlert) {
+            TextField(localized("Folder name", "文件夹名称"), text: $newFolderName)
+            Button(localized("Create", "创建")) {
                 Task { await createNewFolder() }
             }
-            Button("取消", role: .cancel) {}
+            Button(localized("Cancel", "取消"), role: .cancel) {}
         }
         .task {
             if folders.isEmpty {

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class DropService: ObservableObject {
-    @Published var statusText: String = ""
+    @Published var statusText: StatusMessage = ""
     @Published var isSending: Bool = false
     @Published var feedItems: [TransferFeedItem] = []
 
@@ -46,15 +46,14 @@ final class DropService: ObservableObject {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 let code = (response as? HTTPURLResponse)?.statusCode ?? -1
-                let body = String(data: data, encoding: .utf8) ?? ""
-                statusText = "发送失败(\(code))：\(body)"
+                statusText = .serverError(data, code: code)
                 return false
             }
             statusText = ""
             await fetchFeed()
             return true
         } catch {
-            statusText = "发送失败：\(error.localizedDescription)"
+            statusText = StatusMessage("Send failed: \(error.localizedDescription)", "发送失败：\(error.localizedDescription)")
             return false
         }
     }
@@ -65,7 +64,7 @@ final class DropService: ObservableObject {
         defer { isSending = false }
 
         for (index, item) in items.enumerated() {
-            statusText = "正在发送第 \(index + 1)/\(items.count) 项..."
+            statusText = StatusMessage("Sending \(index + 1) of \(items.count)…", "正在发送第 \(index + 1)/\(items.count) 项...")
             do {
                 guard let data = try await item.loadTransferable(type: Data.self) else { continue }
                 let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
@@ -77,7 +76,7 @@ final class DropService: ObservableObject {
 
                 try await uploadToDrop(fileURL: tempURL, fileName: fileName)
             } catch {
-                statusText = "发送失败：\(error.localizedDescription)"
+                statusText = StatusMessage("Send failed: \(error.localizedDescription)", "发送失败：\(error.localizedDescription)")
                 return
             }
         }
@@ -93,13 +92,13 @@ final class DropService: ObservableObject {
         let accessing = fileURL.startAccessingSecurityScopedResource()
         defer { if accessing { fileURL.stopAccessingSecurityScopedResource() } }
 
-        statusText = "正在发送：\(fileURL.lastPathComponent)..."
+        statusText = StatusMessage("Sending \(fileURL.lastPathComponent)…", "正在发送：\(fileURL.lastPathComponent)...")
         do {
             try await uploadToDrop(fileURL: fileURL, fileName: fileURL.lastPathComponent)
             statusText = ""
             await fetchFeed()
         } catch {
-            statusText = "发送失败：\(error.localizedDescription)"
+            statusText = StatusMessage("Send failed: \(error.localizedDescription)", "发送失败：\(error.localizedDescription)")
         }
     }
 
@@ -122,8 +121,8 @@ final class DropService: ObservableObject {
         let (data, response) = try await URLSession.shared.upload(for: request, fromFile: tempMultipartURL)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? -1
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw NSError(domain: "DropError", code: code, userInfo: [NSLocalizedDescriptionKey: "HTTP \(code): \(body)"])
+            let body = StatusMessage.serverError(data, code: code).text
+            throw NSError(domain: "DropError", code: code, userInfo: [NSLocalizedDescriptionKey: body])
         }
     }
 }

@@ -52,3 +52,30 @@ final class APIClient {
         }
     }
 }
+
+// Show known errors without exposing raw server responses in the UI.
+extension StatusMessage {
+    static func serverError(_ data: Data, code: Int) -> StatusMessage {
+        let detail = (try? JSONDecoder().decode([String: String].self, from: data))?["detail"]
+        switch detail {
+        case "Invalid folder name": return StatusMessage("Invalid folder name", "文件夹名称无效")
+        case "Parent folder not found": return StatusMessage("Parent folder not found", "找不到上级文件夹")
+        case "Folder already exists": return StatusMessage("Folder already exists", "文件夹已存在")
+        case "Invalid name": return StatusMessage("Invalid name", "名称无效")
+        case "Name already in use": return StatusMessage("Name already in use", "名称已被占用")
+        case "Invalid path": return StatusMessage("Invalid path", "路径无效")
+        case "Drive is read-only": return StatusMessage("Drive is read-only", "硬盘为只读")
+        case "Message cannot be empty": return StatusMessage("Enter a message", "请输入消息")
+        default: break
+        }
+        switch code {
+        case 401: return StatusMessage("Check your API token", "请检查 API 令牌")
+        case 403: return StatusMessage("Check access permissions on your Mac", "请检查 Mac 上的访问权限")
+        case 404: return StatusMessage("Item not found", "找不到项目")
+        case 413: return StatusMessage("File too large", "文件过大")
+        case 503: return StatusMessage("Check the drive and backup folder", "请检查硬盘和备份目录")
+        case 507: return StatusMessage("Not enough space on Mac", "Mac 存储空间不足")
+        default: return StatusMessage("Request failed (HTTP \(code))", "请求失败（HTTP \(code)）")
+        }
+    }
+}

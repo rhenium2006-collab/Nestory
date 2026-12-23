@@ -8,6 +8,7 @@ struct LocalPreview: Identifiable {
 }
 
 struct LocalFilePreview: View {
+    @Environment(\.locale) private var locale
     let url: URL
     @Environment(\.dismiss) private var dismiss
 
@@ -17,7 +18,7 @@ struct LocalFilePreview: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("关闭预览")
+                .accessibilityLabel(localized("Close preview", "关闭预览"))
                 Text(url.lastPathComponent)
                     .font(.headline)
                     .lineLimit(1)
@@ -26,7 +27,7 @@ struct LocalFilePreview: View {
                 ShareLink(item: url) {
                     Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("分享文件")
+                .accessibilityLabel(localized("Share file", "分享文件"))
             }
             .padding(.horizontal, 8)
             .padding(.top, 12)
@@ -83,6 +84,7 @@ private struct QuickLookPreview: UIViewControllerRepresentable {
 }
 
 struct VideoStreamPlayerView: View {
+    @Environment(\.locale) private var locale
     let title: String
     let url: URL
     let token: String
@@ -97,14 +99,14 @@ struct VideoStreamPlayerView: View {
                     VideoPlayer(player: player)
                         .ignoresSafeArea(edges: .bottom)
                 } else {
-                    ProgressView("正在缓冲视频...")
+                    ProgressView(localized("Buffering video…", "正在缓冲视频..."))
                 }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("关闭") {
+                    Button(localized("Close", "关闭")) {
                         player?.pause()
                         dismiss()
                     }

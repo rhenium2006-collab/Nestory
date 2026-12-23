@@ -2,10 +2,11 @@ import SwiftUI
 import UIKit
 
 struct DiskBrowserView: View {
+    @Environment(\.locale) private var locale
     let initialPath: String
 
     @State private var items: [DiskItem] = []
-    @State private var volumeName: String = "DataHub"
+    @State private var volumeName: String = localized("Drive", "硬盘")
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchText = ""
@@ -46,26 +47,26 @@ struct DiskBrowserView: View {
             if isLoading && items.isEmpty {
                 HStack {
                     Spacer()
-                    ProgressView("正在读取硬盘目录...")
+                    ProgressView(localized("Loading drive…", "正在读取硬盘目录..."))
                     Spacer()
                 }
                 .padding(.vertical, 32)
             } else if let error = errorMessage {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("无法读取目录", systemImage: "exclamationmark.triangle.fill")
+                    Label(localized("Cannot open folder", "无法读取目录"), systemImage: "exclamationmark.triangle.fill")
                         .font(.headline)
                         .foregroundStyle(.orange)
                     Text(error)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Button("重试") {
+                    Button(localized("Retry", "重试")) {
                         Task { await loadDirectory() }
                     }
                     .buttonStyle(.borderedProminent)
                 }
                 .padding(.vertical, 12)
             } else if filteredItems.isEmpty {
-                Text(searchText.isEmpty ? "当前文件夹为空" : "没有匹配的文件")
+                Text(searchText.isEmpty ? localized("This folder is empty", "当前文件夹为空") : localized("No matching files", "没有匹配的文件"))
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(filteredItems) { item in
@@ -75,13 +76,13 @@ struct DiskBrowserView: View {
                                 renameTarget = item
                                 renameText = item.name
                             } label: {
-                                Label("重命名", systemImage: "pencil")
+                                Label(localized("Rename", "重命名"), systemImage: "pencil")
                             }
 
                             Button(role: .destructive) {
                                 Task { await deleteItem(item) }
                             } label: {
-                                Label("删除", systemImage: "trash")
+                                Label(localized("Delete", "删除"), systemImage: "trash")
                             }
                         }
                 }
@@ -89,7 +90,7 @@ struct DiskBrowserView: View {
         }
         .navigationTitle(initialPath.isEmpty ? volumeName : (initialPath as NSString).lastPathComponent)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: "搜索当前目录")
+        .searchable(text: $searchText, prompt: localized("Search this folder", "搜索当前目录"))
         .refreshable {
             await loadDirectory()
         }
@@ -116,24 +117,24 @@ struct DiskBrowserView: View {
                 await loadDirectory()
             }
         }
-        .alert("新建文件夹", isPresented: $showNewFolderAlert) {
-            TextField("文件夹名称", text: $newFolderName)
-            Button("创建") {
+        .alert(localized("New folder", "新建文件夹"), isPresented: $showNewFolderAlert) {
+            TextField(localized("Folder name", "文件夹名称"), text: $newFolderName)
+            Button(localized("Create", "创建")) {
                 Task { await createNewFolder() }
             }
-            Button("取消", role: .cancel) {}
+            Button(localized("Cancel", "取消"), role: .cancel) {}
         }
-        .alert("重命名", isPresented: Binding(
+        .alert(localized("Rename", "重命名"), isPresented: Binding(
             get: { renameTarget != nil },
             set: { if !$0 { renameTarget = nil } }
         )) {
-            TextField("新名称", text: $renameText)
-            Button("确定") {
+            TextField(localized("New name", "新名称"), text: $renameText)
+            Button(localized("OK", "确定")) {
                 if let target = renameTarget {
                     Task { await performRename(target) }
                 }
             }
-            Button("取消", role: .cancel) { renameTarget = nil }
+            Button(localized("Cancel", "取消"), role: .cancel) { renameTarget = nil }
         }
         .sheet(item: $videoPreviewItem) { item in
             if let url = videoPreviewURL {
@@ -194,7 +195,7 @@ struct DiskBrowserView: View {
                 videoPreviewURL = try DiskBrowserService.shared.rawFileURL(path: item.relative_path)
                 videoPreviewItem = item
             } catch {
-                errorMessage = "无法播放视频：\(error.localizedDescription)"
+                errorMessage = localized("Cannot play video: \(error.localizedDescription)", "无法播放视频：\(error.localizedDescription)")
             }
             return
         }
@@ -205,7 +206,7 @@ struct DiskBrowserView: View {
             let localURL = try await DiskBrowserService.shared.downloadToTempFile(item: item)
             preview = LocalPreview(url: localURL)
         } catch {
-            errorMessage = "预览文件失败：\(error.localizedDescription)"
+            errorMessage = localized("Cannot preview file: \(error.localizedDescription)", "预览文件失败：\(error.localizedDescription)")
         }
     }
 
@@ -243,6 +244,7 @@ struct DiskBrowserView: View {
 }
 
 private struct DiskItemRow: View {
+    @Environment(\.locale) private var locale
     let item: DiskItem
 
     var body: some View {

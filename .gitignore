@@ -1,31 +1,71 @@
-# Local runtime, configuration and private workspaces
-/data/
-/.local/
+# Local configuration and credentials
 .env
 .env.*
-!.env.example
-*.local.xcconfig
+*.env
+!server/.env.example
 LocalSettings.plist
-.vscode/
-.DS_Store
+*.xcconfig
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.pem
+*.key
+*.pfx
+*.keychain
+*.keychain-db
+
+# Runtime data and private workspaces
+/.local/
+/data/
+/server/data/
+/server/Server/
+/server/Shared/
+/server/Transfers/
+/server/uploads/
+/server/logs/
+drop_inbox.json
+transfer_feed.json
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite*
+*.log
+*.log.*
+*.part
+*.uploading
+.cache/
 
 # Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Apple tooling
+# macOS, Xcode and editor state
+.DS_Store
+._*
+.vscode/
+.idea/
 xcuserdata/
 *.xcuserstate
+*.xcuserdatad/
 DerivedData/
 .build/
 build/
-*.ipa
 *.xcarchive/
-*.mobileprovision
-*.p12
+*.dSYM/
 
-# Workspace metadata recreated by an open pre-migration Xcode window
-/ios/*.xcodeproj/project.xcworkspace/
+# Packages, exports and backups
 /dist/
+*.ipa
+*.dmg
+*.dmg.sha256
+*.pkg
+*.zip
+*.bak
+*.orig

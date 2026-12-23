@@ -53,7 +53,7 @@ actor BackupQueue {
 
     private func failure() -> NSError {
         NSError(domain: "BackupQueue", code: Int(sqlite3_errcode(db)),
-                userInfo: [NSLocalizedDescriptionKey: "无法读写备份队列：" + String(cString: sqlite3_errmsg(db))])
+                userInfo: [NSLocalizedDescriptionKey: "Cannot access the backup queue: " + String(cString: sqlite3_errmsg(db))])
     }
 
     private func transaction(_ action: () throws -> Void) throws {

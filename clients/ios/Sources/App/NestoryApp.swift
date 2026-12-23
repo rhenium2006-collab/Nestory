@@ -1,10 +1,3 @@
-//
-//  NestoryApp.swift
-//  Nestory-iOS
-//
-//  Created by Junlai on 30/11/2026.
-//
-
 import SwiftUI
 
 @main

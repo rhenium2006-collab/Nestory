@@ -8,7 +8,7 @@ final class NestoryManager: ObservableObject {
     @Published var servicePID: String = "-"
     @Published var storage: StorageInfo?
     @Published var photoStats: PhotoStats?
-    @Published var statusMessage: String = "正在检测..."
+    @Published var statusMessage: StatusMessage = StatusMessage("Checking…", "正在检测...")
     @Published var isBusy = false
     @Published var apiToken: String = ""
     @Published var outLog: String = ""
@@ -17,7 +17,7 @@ final class NestoryManager: ObservableObject {
     @Published var selectedLogTab = 0
     @Published var copiedToast = false
     @Published var textToSend = ""
-    @Published var sendToast = ""
+    @Published var sendToast: StatusMessage = ""
     @Published var feedItems: [TransferFeedItem] = []
     @Published var mainTab = 0
     @Published var copiedFeedId: String?
@@ -27,7 +27,7 @@ final class NestoryManager: ObservableObject {
     @Published var tunnel = ""
     @Published var candidate: String?
     @Published var pairCode = ""
-    @Published var pairHint = ""
+    @Published var pairHint: StatusMessage = ""
     var pageURL: String { "http://\(tunnel.isEmpty ? "127.0.0.1" : tunnel):\(port)" }
 
     func changeTunnel(_ address: String) async {
@@ -47,45 +47,40 @@ final class NestoryManager: ObservableObject {
                 throw URLError(.badServerResponse)
             }
             pairCode = code
-            pairHint = "一次有效 · 2 分钟后过期"
+            pairHint = StatusMessage("Single use · Expires in 2 minutes", "一次有效 · 2 分钟后过期")
             Task {
                 try? await Task.sleep(for: .seconds(120))
-                if pairCode == code { pairCode = ""; pairHint = "配对码已过期，请重新生成" }
+                if pairCode == code { pairCode = ""; pairHint = StatusMessage("Code expired. Generate a new one.", "配对码已过期，请重新生成") }
             }
-        } catch { pairHint = "生成失败，请检查网页服务" }
+        } catch { pairHint = StatusMessage("Check the web service and try again.", "生成失败，请检查网页服务") }
     }
 
-    let projectRoot: String = {
-        let environment = ProcessInfo.processInfo.environment
-        if let configured = environment["NESTORY_ROOT"] ?? environment["MACMINIHUB_ROOT"], !configured.isEmpty {
-            return configured
-        }
-        // Resolve from the build checkout independently of the source folder depth.
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while directory.path != "/" {
-            if FileManager.default.fileExists(atPath: directory.appendingPathComponent("server/run.py").path) {
-                return directory.path
-            }
-            directory.deleteLastPathComponent()
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Nestory").path
-    }()
     private var port: UInt16 { standalone ? embedded.port : legacyPort }
     private let legacyPort = UInt16(ProcessInfo.processInfo.environment["NESTORY_PORT"]
-        ?? ProcessInfo.processInfo.environment["MACMINIHUB_PORT"] ?? "") ?? 8000
+        ?? "") ?? 8000
     private var apiBase: String { "http://127.0.0.1:\(port)/api/v1" }
-    var envPath: String { "\(projectRoot)/server/.env" }
-    var outLogPath: String { standalone ? embedded.home.appendingPathComponent("server.out.log").path : "\(projectRoot)/data/logs/server.out.log" }
-    var errLogPath: String { standalone ? embedded.home.appendingPathComponent("server.err.log").path : "\(projectRoot)/data/logs/server.err.log" }
+    private var serverHome: URL { embedded.home.appendingPathComponent("Server") }
+    private var envPath: String { serverHome.appendingPathComponent(".env").path }
+    @Published private(set) var photoFolder = ""
+    @Published private(set) var fileFolder = ""
+    @Published private(set) var dataDirectory = URL.applicationSupportDirectory
+        .appendingPathComponent("Nestory/Server/data")
+
+    private func logPath(_ filename: String) -> String {
+        let logs = standalone ? embedded.home : serverHome.appendingPathComponent("data/logs")
+        return logs.appendingPathComponent(filename).path
+    }
+
+    var outLogPath: String { logPath("server.out.log") }
+    var errLogPath: String { logPath("server.err.log") }
     private var agentLabel: String {
-        let directory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
-        let legacy = "com.junlai.macminihub"
-        let current = "com.junlai.nestory"
-        if !FileManager.default.fileExists(atPath: directory.appendingPathComponent(current + ".plist").path),
-           FileManager.default.fileExists(atPath: directory.appendingPathComponent(legacy + ".plist").path) {
-            return legacy
+        let file = serverHome.appendingPathComponent("agent-label")
+        if let label = try? String(contentsOf: file, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           label.range(of: "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*$", options: .regularExpression) != nil {
+            return label
         }
-        return current
+        return "org.nestory.server"
     }
     var plistPath: String {
         FileManager.default.homeDirectoryForCurrentUser
@@ -93,11 +88,7 @@ final class NestoryManager: ObservableObject {
     }
     var dropDirPath: String {
         if standalone { return embedded.home.appendingPathComponent("Shared").path }
-        let downloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
-        let legacy = downloads.appendingPathComponent("MacMiniDrop").path
-        let current = downloads.appendingPathComponent("NestoryDrop").path
-        return !FileManager.default.fileExists(atPath: current) && FileManager.default.fileExists(atPath: legacy)
-            ? legacy : current
+        return dataDirectory.appendingPathComponent("Transfers").path
     }
 
     private var timer: Timer?
@@ -119,13 +110,28 @@ final class NestoryManager: ObservableObject {
 
     func loadEnv() {
         guard !standalone else { return }
-        guard let content = try? String(contentsOfFile: envPath, encoding: .utf8) else { return }
+        let content = (try? String(contentsOfFile: envPath, encoding: .utf8)) ?? ""
+        var values: [String: String] = [:]
         for line in content.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("API_TOKEN=") {
-                apiToken = String(trimmed.dropFirst("API_TOKEN=".count))
-            }
+            let parts = line.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2 else { continue }
+            let key = parts[0].trimmingCharacters(in: .whitespaces)
+            let value = parts[1].trimmingCharacters(in: .whitespaces)
+            values[key] = value.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
         }
+        apiToken = values["API_TOKEN"] ?? ""
+        photoFolder = values["PHOTO_BACKUP_DIR"] ?? ""
+        fileFolder = values["FILE_BACKUP_DIR"] ?? ""
+        if let path = values["LOCAL_DATA_DIR"], path.hasPrefix("/") {
+            dataDirectory = URL(fileURLWithPath: path)
+        } else {
+            dataDirectory = serverHome.appendingPathComponent("data")
+        }
+    }
+
+    func openBackupFolder(_ path: String) {
+        guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) else { return }
+        NSWorkspace.shared.open(URL(fileURLWithPath: path))
     }
 
     func refreshAll() async {
@@ -145,7 +151,7 @@ final class NestoryManager: ObservableObject {
             servicePID = embedded.pid
             guard embedded.running else {
                 isServiceRunning = false
-                if !isBusy && statusMessage != "已停止" { statusMessage = "服务未启动，请检查端口 18765 或日志" }
+                if !isBusy && statusMessage != StatusMessage("Stopped", "已停止") { statusMessage = StatusMessage("Service unavailable. Check port 18765 or the logs.", "服务未启动，请检查端口 18765 或日志") }
                 return
             }
             var req = URLRequest(url: URL(string: apiBase + "/health")!, timeoutInterval: 2)
@@ -153,12 +159,12 @@ final class NestoryManager: ObservableObject {
             guard let (data, _) = try? await URLSession.shared.data(for: req),
                   let health = try? JSONDecoder().decode(HealthResponse.self, from: data) else {
                 isServiceRunning = false
-                statusMessage = "等待网页服务启动…"
+                statusMessage = StatusMessage("Waiting for web service…", "等待网页服务启动…")
                 return
             }
             isServiceRunning = true
             storage = health.storage
-            statusMessage = tunnel.isEmpty ? "仅本机访问" : "已开启私网访问"
+            statusMessage = tunnel.isEmpty ? StatusMessage("This Mac only", "仅本机访问") : StatusMessage("Private network access enabled", "已开启私网访问")
             await fetchFeed()
             return
         }
@@ -186,7 +192,7 @@ final class NestoryManager: ObservableObject {
                 storage = health.storage
                 isServiceRunning = true
                 servicePID = pidStr
-                statusMessage = "服务运行中 (端口 \(port))"
+                statusMessage = StatusMessage("Running on port \(port)", "服务运行中 (端口 \(port))")
                 await fetchStats()
                 await fetchFeed()
                 return
@@ -199,7 +205,7 @@ final class NestoryManager: ObservableObject {
         servicePID = pidStr
         storage = nil
         photoStats = nil
-        statusMessage = foundRunning ? "服务启动中或硬盘未挂载" : "服务已停止"
+        statusMessage = foundRunning ? StatusMessage("Starting or drive offline", "服务启动中或硬盘未挂载") : StatusMessage("Service stopped", "服务已停止")
     }
 
     private func fetchStats() async {
@@ -223,17 +229,17 @@ final class NestoryManager: ObservableObject {
         pairHint = ""
         isServiceRunning = false
         if !start || restart {
-            statusMessage = "正在停止…"
+            statusMessage = StatusMessage("Stopping…", "正在停止…")
             await embedded.stop()
         }
-        if !start { statusMessage = "已停止"; return }
+        if !start { statusMessage = StatusMessage("Stopped", "已停止"); return }
         do {
             try embedded.start(address: tunnel)
             apiToken = embedded.secret
-            statusMessage = "正在启动网页服务…"
+            statusMessage = StatusMessage("Starting web service…", "正在启动网页服务…")
             try? await Task.sleep(for: .milliseconds(900))
             await refreshAll()
-        } catch { statusMessage = error.localizedDescription }
+        } catch { statusMessage = StatusMessage(error.localizedDescription, error.localizedDescription) }
     }
 
     func startService() async {
@@ -345,17 +351,17 @@ final class NestoryManager: ObservableObject {
         if let (_, resp) = try? await URLSession.shared.data(for: req),
            let http = resp as? HTTPURLResponse, http.statusCode == 200 {
             textToSend = ""
-            sendToast = "已发送"
+            sendToast = StatusMessage("Sent", "已发送")
             await fetchFeed()
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             sendToast = ""
         } else {
-            sendToast = "发送失败"
+            sendToast = StatusMessage("Send failed", "发送失败")
         }
     }
 
     private func tailFile(_ path: String, maxLines: Int) -> String {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return "暂无日志" }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return localized("No logs yet", "暂无日志") }
         defer { try? handle.close() }
         let fileSize = handle.seekToEndOfFile()
         let readBytes = min(fileSize, 32_768)

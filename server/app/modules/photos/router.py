@@ -29,7 +29,7 @@ router = APIRouter(
 
 @router.post("/check", response_model=PhotoCheckResponse)
 def check_photos(payload: PhotoCheckRequest):
-    """批量检查哪些照片尚未备份，返回缺失列表"""
+    """Return missing photo identifiers."""
     missing = find_missing_identifiers(payload.device_id, payload.local_identifiers)
     return PhotoCheckResponse(
         missing_identifiers=missing,
@@ -44,7 +44,7 @@ async def upload_photo(
     local_identifier: str = Form(...),
     taken_at: Optional[str] = Form(None),
 ):
-    """流式接收照片/视频原文件并归档到外接硬盘（支持 sha256 去重）"""
+    """Archive an original photo or video with SHA-256 deduplication."""
     return await save_uploaded_photo(
         file=file,
         device_id=device_id,
@@ -55,7 +55,7 @@ async def upload_photo(
 
 @router.post("/chunk/init", response_model=ChunkInitResponse)
 def chunk_init(payload: ChunkInitRequest):
-    """初始化或恢复大文件分片上传"""
+    """Start or resume a multipart upload."""
     return init_chunked_upload(
         device_id=payload.device_id,
         local_identifier=payload.local_identifier,
@@ -73,13 +73,13 @@ async def chunk_upload(
     chunk_index: int = Form(...),
     file: UploadFile = File(...),
 ):
-    """上传单个分片"""
+    """Upload one part."""
     return await save_chunk_part(upload_id=upload_id, chunk_index=chunk_index, file=file)
 
 
 @router.post("/chunk/complete")
 def chunk_complete(payload: ChunkCompleteRequest):
-    """合并分片并完成归档"""
+    """Merge and archive uploaded parts."""
     return complete_chunked_upload(upload_id=payload.upload_id)
 
 
@@ -89,12 +89,12 @@ def list_photos(
     offset: int = Query(0, ge=0),
     device_id: Optional[str] = Query(None),
 ):
-    """分页浏览已备份的照片/视频列表"""
+    """List backed-up photos and videos by page."""
     return list_backed_up_photos(limit=limit, offset=offset, device_id=device_id)
 
 
 @router.get("/download/{photo_id}")
 def download_photo(photo_id: int):
-    """下载指定的已备份照片/视频原文件"""
+    """Download an original photo or video."""
     file_path, file_name = get_photo_download_path(photo_id)
     return FileResponse(path=file_path, filename=file_name)

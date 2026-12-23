@@ -9,7 +9,7 @@ security = HTTPBearer()
 def verify_token(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> str:
-    """校验请求头中的 Bearer Token"""
+    """Validate the bearer token."""
     is_valid = secrets.compare_digest(credentials.credentials, settings.API_TOKEN)
     if not is_valid:
         raise HTTPException(

@@ -8,20 +8,20 @@ router = APIRouter(tags=["System"])
 
 @router.get("/health")
 def health_check():
-    """公开探针：检查服务与外接硬盘状态（不暴露敏感数据）"""
+    """Check server and drive availability."""
     storage = check_external_storage()
     return {"status": "ok", "storage": storage}
 
 
 @router.get("/auth-test", dependencies=[Depends(verify_token)])
 def auth_test():
-    """鉴权测试：验证客户端 Token 是否配置正确"""
+    """Verify the API token."""
     return {"authenticated": True, "message": "Token is valid!"}
 
 
 @router.get("/stats", dependencies=[Depends(verify_token)])
 def backup_stats():
-    """备份统计与外接硬盘健康状态"""
+    """Return backup statistics and drive status."""
     storage = check_external_storage()
     conn = get_connection()
     try:

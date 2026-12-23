@@ -20,7 +20,7 @@ CHECK_BATCH_SIZE = 500
 
 
 def find_missing_identifiers(device_id: str, identifiers: List[str]) -> List[str]:
-    """分批检查哪些照片尚未备份，并清理硬盘上已不存在的失效索引。"""
+    """Find missing assets and remove stale index entries."""
     check_external_storage()
 
     if not identifiers:
@@ -80,7 +80,7 @@ def _finalize_photo_file(
     local_identifier: str,
     taken_at: Optional[str],
 ) -> dict:
-    """按 sha256 去重或落盘，并写入 SQLite photo_assets。"""
+    """Deduplicate by SHA-256 and record the asset in SQLite."""
     now_iso = datetime.now(timezone.utc).isoformat()
     conn = get_connection()
     try:
@@ -127,7 +127,7 @@ def _finalize_photo_file(
     append_feed_event(
         direction="phone_to_mac",
         kind="photo_backup",
-        title="相册备份（去重跳过）" if result_status == "deduplicated" else "相册备份",
+        title="Photo already backed up" if result_status == "deduplicated" else "Photo backup",
         content=final_name,
         file_path=final_path_str,
         file_size=final_size,
@@ -199,7 +199,7 @@ def init_chunked_upload(
     taken_at: Optional[str] = None,
     upload_id: Optional[str] = None,
 ) -> dict:
-    """初始化或恢复大文件分片上传会话。"""
+    """Start or resume a multipart session."""
     check_external_storage()
     if total_chunks <= 0 or total_size < 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid chunk parameters")
@@ -235,7 +235,7 @@ def init_chunked_upload(
 
 
 async def save_chunk_part(upload_id: str, chunk_index: int, file: UploadFile) -> dict:
-    """保存单个分片（支持断点续传重传）。"""
+    """Store or replace one part."""
     session_dir = _get_chunk_session_dir(upload_id)
     meta_path = session_dir / "meta.json"
     if not meta_path.exists():
@@ -265,7 +265,7 @@ async def save_chunk_part(upload_id: str, chunk_index: int, file: UploadFile) ->
 
 
 def complete_chunked_upload(upload_id: str) -> dict:
-    """合并分片、计算 sha256、去重并归档到外接硬盘。"""
+    """Merge, hash, deduplicate and archive the upload."""
     check_external_storage()
     session_dir = _get_chunk_session_dir(upload_id)
     meta_path = session_dir / "meta.json"
@@ -329,7 +329,7 @@ def list_backed_up_photos(
     offset: int = 0,
     device_id: Optional[str] = None,
 ) -> dict:
-    """分页列出已备份的照片记录。"""
+    """List photo records by page."""
     conn = get_connection()
     try:
         where_clause = "WHERE device_id = ?" if device_id else ""
@@ -351,7 +351,7 @@ def list_backed_up_photos(
 
 
 def get_photo_download_path(photo_id: int) -> tuple[Path, str]:
-    """根据 photo_id 获取并校验外接硬盘上的照片路径。"""
+    """Resolve and validate the photo path by ID."""
     check_external_storage()
     conn = get_connection()
     try:

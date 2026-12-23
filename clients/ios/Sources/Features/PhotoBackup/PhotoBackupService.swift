@@ -38,8 +38,8 @@ final class PhotoBackupService: ObservableObject {
     static let shared = PhotoBackupService()
     private init() {}
 
-    @Published var statusText: String = "准备就绪" {
-        didSet { if isBackingUp { runtime.describe(statusText) } }
+    @Published var statusText: StatusMessage = StatusMessage("Ready", "准备就绪") {
+        didSet { if isBackingUp { runtime.describe(statusText.text) } }
     }
     @Published var isBackingUp: Bool = false
     @Published var progress: Double = 0
@@ -87,7 +87,7 @@ final class PhotoBackupService: ObservableObject {
         do {
             let count = try await Self.openQueue(scope: scope).count()
             if !isBackingUp { remaining = count }
-        } catch { statusText = error.localizedDescription }
+        } catch { statusText = StatusMessage(error.localizedDescription, error.localizedDescription) }
     }
 
     private func updateProgress() {
@@ -102,11 +102,11 @@ final class PhotoBackupService: ObservableObject {
         let code: Int
         var errorDescription: String? {
             switch code {
-            case 401: return "认证失败，请检查 API Token"
-            case 403: return "Mac 拒绝访问，请检查服务账户的外接盘权限"
-            case 503: return "外接盘未挂载或照片目录不可用"
-            case 507: return "Mac 存储空间不足"
-            default: return "服务器返回 HTTP \(code)"
+            case 401: return localized("Check your API token", "认证失败，请检查 API Token")
+            case 403: return localized("Check the Mac server’s drive permissions", "Mac 拒绝访问，请检查服务账户的外接盘权限")
+            case 503: return localized("Drive offline or photo folder unavailable", "外接盘未挂载或照片目录不可用")
+            case 507: return localized("Not enough space on Mac", "Mac 存储空间不足")
+            default: return localized("Server returned HTTP \(code)", "服务器返回 HTTP \(code)")
             }
         }
     }
@@ -143,7 +143,7 @@ final class PhotoBackupService: ObservableObject {
                              .backgroundSessionWasDisconnected].contains(network.code)
                 } else { retry = false }
                 guard retry, attempt < 4 else { throw error }
-                statusText = "\(error.localizedDescription)，正在重试 \(attempt + 1)/4"
+                statusText = StatusMessage("\(error.localizedDescription) · Retrying \(attempt + 1)/4", "\(error.localizedDescription)，正在重试 \(attempt + 1)/4")
                 for _ in 0..<(1 << attempt) {
                     guard !cancelRequested else { throw CancellationError() }
                     try await Task.sleep(for: .seconds(1))
@@ -179,7 +179,7 @@ final class PhotoBackupService: ObservableObject {
     func cancelBackup() {
         cancelRequested = true
         PhotoTransfers.shared.cancel()
-        statusText = "正在暂停，等待当前读取结束…"
+        statusText = StatusMessage("Pausing after the current read…", "正在暂停，等待当前读取结束…")
     }
 
     func startBackup(rescan: Bool = false) async {
@@ -199,8 +199,8 @@ final class PhotoBackupService: ObservableObject {
         var success = false
         defer {
             if cancelRequested {
-                let reason = cancelledBySystem ? "后台任务已暂停，未确认项目保留在队列中" : "已暂停"
-                statusText = "\(reason)，已完成 \(backedUpCount) 项。再次点击备份可续传。"
+                let reason = cancelledBySystem ? localized("Background task paused. Unconfirmed items remain queued", "后台任务已暂停，未确认项目保留在队列中") : localized("Paused", "已暂停")
+                statusText = StatusMessage("\(reason). Completed: \(backedUpCount). Tap Backup to resume.", "\(reason)，已完成 \(backedUpCount) 项。再次点击备份可续传。")
             }
             runtime.finish(success && !cancelRequested)
             isBackingUp = false
@@ -209,7 +209,7 @@ final class PhotoBackupService: ObservableObject {
 
         let authStatus = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard authStatus == .authorized || authStatus == .limited else {
-            statusText = "请在系统设置中允许访问相册"
+            statusText = StatusMessage("Allow photo access in Settings", "请在系统设置中允许访问相册")
             return
         }
 
@@ -218,17 +218,17 @@ final class PhotoBackupService: ObservableObject {
             self?.cancelledBySystem = true
             self?.cancelRequested = true
             self?.backgroundAccepted = false
-            self?.statusText = "后台执行已中断，保留未确认任务"
+            self?.statusText = StatusMessage("Background task interrupted. Unconfirmed items remain queued.", "后台执行已中断，保留未确认任务")
             PhotoTransfers.shared.stopImmediateTransfers()
         }
         do {
-            statusText = "正在核对之前提交的后台上传…"
+            statusText = StatusMessage("Checking background uploads…", "正在核对之前提交的后台上传…")
             try await PhotoTransfers.shared.prepare { self.cancelRequested }
             guard server == APIClient.shared.baseURL else { throw URLError(.badURL) }
             let queue = try Self.openQueue(scope: scope)
             remaining = try await queue.count()
             if rescan || remaining == 0 {
-                statusText = "正在扫描本地相册…"
+                statusText = StatusMessage("Scanning photos…", "正在扫描本地相册…")
                 let options = PHFetchOptions()
                 options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
                 let assets = PHAsset.fetchAssets(with: options)
@@ -246,7 +246,7 @@ final class PhotoBackupService: ObservableObject {
             while !cancelRequested {
                 let batch = try await queue.unchecked()
                 if batch.isEmpty { break }
-                statusText = "正在与 Mac 核对队列，已检查 \(checked) 项"
+                statusText = StatusMessage("Checking queue with Mac: \(checked) checked", "正在与 Mac 核对队列，已检查 \(checked) 项")
                 let missing = Set(try await checkMissing(identifiers: batch))
                 try await queue.checked(batch, missing: missing)
                 checked += batch.count
@@ -257,7 +257,7 @@ final class PhotoBackupService: ObservableObject {
             totalToBackup = try await queue.count()
             remaining = totalToBackup
             guard totalToBackup > 0 else {
-                statusText = "当前队列已全部备份"
+                statusText = StatusMessage("All queued items backed up", "当前队列已全部备份")
                 success = true
                 progress = 1
                 runtime.update(1)
@@ -272,13 +272,13 @@ final class PhotoBackupService: ObservableObject {
             }
             remaining = try await queue.count()
             if halted || failedCount > 0 {
-                statusText = "已确认 \(backedUpCount) 项，保留 \(remaining) 项。\(lastError)"
+                statusText = StatusMessage("Confirmed: \(backedUpCount) · Pending: \(remaining). \(lastError)", "已确认 \(backedUpCount) 项，保留 \(remaining) 项。\(lastError)")
             } else if remaining == 0 {
                 success = true
-                statusText = "队列已完成，共备份 \(backedUpCount) 项"
+                statusText = StatusMessage("Backup complete. Items saved: \(backedUpCount)", "队列已完成，共备份 \(backedUpCount) 项")
             }
         } catch {
-            statusText = "\(error.localizedDescription)。再次点击可继续备份。"
+            statusText = StatusMessage("\(error.localizedDescription) Tap to resume backup.", "\(error.localizedDescription)。再次点击可继续备份。")
         }
     }
 
@@ -326,7 +326,7 @@ final class PhotoBackupService: ObservableObject {
             guard !UIApplication.shared.isProtectedDataAvailable,
                   !(error is ResponseError), !(error is URLError),
                   !(error is CancellationError) else { throw error }
-            statusText = "原片暂时无法读取，解锁 iPhone 后继续"
+            statusText = StatusMessage("Unlock your iPhone to read the original", "原片暂时无法读取，解锁 iPhone 后继续")
             while !UIApplication.shared.isProtectedDataAvailable {
                 guard !cancelRequested && !halted else { throw CancellationError() }
                 try await Task.sleep(for: .seconds(1))
@@ -375,7 +375,7 @@ final class PhotoBackupService: ObservableObject {
         let tempRawURL = PhotoTransfers.staging.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: tempRawURL) }
 
-        statusText = "正在读取原片（可能需要从 iCloud 下载）"
+        statusText = StatusMessage("Reading original from device or iCloud…", "正在读取原片（可能需要从 iCloud 下载）")
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true
         let id = asset.localIdentifier
@@ -405,7 +405,7 @@ final class PhotoBackupService: ObservableObject {
         guard fileSize > 0 else { throw CocoaError(.fileReadCorruptFile) }
         let takenAtISO = asset.creationDate.map { ISO8601DateFormatter().string(from: $0) }
 
-        statusText = "正在上传照片"
+        statusText = StatusMessage("Uploading photo…", "正在上传照片")
         if fileSize > chunkThreshold {
             try await uploadChunked(
                 rawURL: tempRawURL,
@@ -468,7 +468,7 @@ final class PhotoBackupService: ObservableObject {
     ) async throws {
         let totalChunks = max(1, (totalSize + chunkSize - 1) / chunkSize)
         let context = [deviceId, localIdentifier, fileName, takenAt ?? "", String(chunkSize)].joined(separator: "\0")
-        statusText = "正在校验大文件以恢复分片"
+        statusText = StatusMessage("Checking file to resume upload…", "正在校验大文件以恢复分片")
         let sessionID = try await Self.sessionID(for: rawURL, context: context, size: totalSize) { fraction in
             guard !self.cancelRequested else { throw CancellationError() }
             self.report(localIdentifier, 0.1 + 0.05 * fraction)
@@ -522,7 +522,7 @@ final class PhotoBackupService: ObservableObject {
             )
             var upReq = try APIClient.shared.makeRequest(path: "/photos/chunk/upload", method: "POST")
             upReq.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-            statusText = "正在上传分片 \(idx + 1)/\(totalChunks)"
+            statusText = StatusMessage("Uploading part \(idx + 1) of \(totalChunks)", "正在上传分片 \(idx + 1)/\(totalChunks)")
             _ = try await send(upReq, file: mpURL, assetID: localIdentifier, part: idx, count: totalChunks)
             report(localIdentifier, 0.15 + 0.84 * Double(idx + 1) / Double(totalChunks))
         }
@@ -530,7 +530,7 @@ final class PhotoBackupService: ObservableObject {
         var compReq = try APIClient.shared.makeRequest(path: "/photos/chunk/complete", method: "POST")
         compReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         compReq.httpBody = try JSONEncoder().encode(ChunkCompleteBody(upload_id: sessionInfo.upload_id))
-        statusText = "Mac 正在合并并校验分片"
+        statusText = StatusMessage("Mac is merging and verifying parts…", "Mac 正在合并并校验分片")
         compReq.timeoutInterval = 600
         do {
             _ = try await send(compReq)

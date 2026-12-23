@@ -7,7 +7,7 @@
     <key>UIBackgroundModes</key>
     <array><string>processing</string></array>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>连接 Mac 以备份照片和传输文件</string>
+    <string>Nestory connects to your Mac to back up photos and transfer files.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Nestory</string>
 	<key>NSAppTransportSecurity</key>

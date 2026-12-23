@@ -18,7 +18,7 @@ struct DiskItem: Identifiable, Decodable, Hashable {
     let is_video: Bool
 
     var formattedSize: String {
-        if is_dir { return "文件夹" }
+        if is_dir { return localized("Folder", "文件夹") }
         return Self.sizeFormatter.string(fromByteCount: size)
     }
 
@@ -59,6 +59,15 @@ final class DiskBrowserService {
 
     private init() {}
 
+    private func checkResponse(_ response: URLResponse, data: Data) throws {
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard http.statusCode == 200 else {
+            let message = StatusMessage.serverError(data, code: http.statusCode)
+            throw NSError(domain: "DiskBrowser", code: http.statusCode,
+                          userInfo: [NSLocalizedDescriptionKey: message.text])
+        }
+    }
+
     func cachedBrowse(path: String) -> DiskBrowseResponse? {
         cache[path]
     }
@@ -73,16 +82,7 @@ final class DiskBrowserService {
         request.setValue("Bearer \(APIClient.shared.apiToken)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        guard http.statusCode == 200 else {
-            if let err = try? JSONDecoder().decode([String: String].self, from: data),
-               let detail = err["detail"] {
-                throw NSError(domain: "DiskBrowser", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: detail])
-            }
-            throw NSError(domain: "DiskBrowser", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])
-        }
+        try checkResponse(response, data: data)
         let decoded = try JSONDecoder().decode(DiskBrowseResponse.self, from: data)
         cache[path] = decoded
         return decoded
@@ -122,10 +122,7 @@ final class DiskBrowserService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["parent_path": parentPath, "name": name])
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["detail"] ?? "创建失败"
-            throw NSError(domain: "DiskBrowser", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])
-        }
+        try checkResponse(response, data: data)
         cache.removeValue(forKey: parentPath)
     }
 
@@ -134,10 +131,7 @@ final class DiskBrowserService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["path": path, "new_name": newName])
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["detail"] ?? "重命名失败"
-            throw NSError(domain: "DiskBrowser", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])
-        }
+        try checkResponse(response, data: data)
         cache.removeValue(forKey: parentPath)
     }
 
@@ -151,10 +145,7 @@ final class DiskBrowserService {
         request.setValue("Bearer \(APIClient.shared.apiToken)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["detail"] ?? "删除失败"
-            throw NSError(domain: "DiskBrowser", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])
-        }
+        try checkResponse(response, data: data)
         cache.removeValue(forKey: parentPath)
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct BackupHubView: View {
+    @Environment(\.locale) private var locale
     @StateObject private var photoService = PhotoBackupService.shared
     @StateObject private var fileService = FileBackupService()
 
@@ -28,7 +29,7 @@ struct BackupHubView: View {
                 }
                 .padding()
             }
-            .navigationTitle("备份中心")
+            .navigationTitle(localized("Backup", "备份中心"))
             .refreshable {
                 await refreshServerStatus()
             }
@@ -50,15 +51,15 @@ struct BackupHubView: View {
                     showFolderPicker = false
                 }
             }
-            .alert("未连接到 Mac", isPresented: $showTailscaleAlert) {
-                Button("打开 Tailscale") {
+            .alert(localized("Mac unavailable", "未连接到 Mac"), isPresented: $showTailscaleAlert) {
+                Button(localized("Open Tailscale", "打开 Tailscale")) {
                     if let url = URL(string: "tailscale://") {
                         openURL(url)
                     }
                 }
-                Button("取消", role: .cancel) {}
+                Button(localized("Cancel", "取消"), role: .cancel) {}
             } message: {
-                Text("当前无法访问 Mac 服务端，请确认服务器已启动且网络或 Tailscale 连接正常。")
+                Text(localized("Check that the Mac server is running and your network or Tailscale is connected.", "当前无法访问 Mac 服务端，请确认服务器已启动且网络或 Tailscale 连接正常。"))
             }
         }
     }
@@ -69,11 +70,11 @@ struct BackupHubView: View {
                 Circle()
                     .fill(isServerOnline ? Color.green : Color.red)
                     .frame(width: 9, height: 9)
-                Text(isServerOnline ? "Mac 服务端在线" : (isCheckingServer ? "正在检测 Mac 状态..." : "Mac 服务端离线"))
+                Text(isServerOnline ? localized("Mac online", "Mac 服务端在线") : (isCheckingServer ? localized("Checking Mac…", "正在检测 Mac 状态...") : localized("Mac offline", "Mac 服务端离线")))
                     .font(.subheadline.bold())
                 Spacer()
                 if let stats = serverStats {
-                    Text("已备份 \(stats.photos.total_records) 张")
+                    Text(localized("Photos backed up: \(stats.photos.total_records)", "已备份 \(stats.photos.total_records) 张"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -85,11 +86,11 @@ struct BackupHubView: View {
                 ProgressView(value: ratio)
                     .tint(ratio > 0.9 ? .red : .green)
                 HStack {
-                    Text("\(URL(fileURLWithPath: storage.volume).lastPathComponent) 可用 \(String(format: "%.1f", storage.free_gb)) GB")
+                    Text(localized("\(URL(fileURLWithPath: storage.volume).lastPathComponent) · \(String(format: "%.1f", storage.free_gb)) GB free", "\(URL(fileURLWithPath: storage.volume).lastPathComponent) 可用 \(String(format: "%.1f", storage.free_gb)) GB"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text("共 \(String(format: "%.1f", storage.total_gb)) GB")
+                    Text(localized("\(String(format: "%.1f", storage.total_gb)) GB total", "共 \(String(format: "%.1f", storage.total_gb)) GB"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -101,21 +102,21 @@ struct BackupHubView: View {
 
     private var photoBackupCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("相册增量备份", systemImage: "photo.on.rectangle.angled")
+            Label(localized("Incremental photo backup", "相册增量备份"), systemImage: "photo.on.rectangle.angled")
                 .font(.headline)
                 .foregroundStyle(.blue)
 
-            Text(photoService.statusText)
+            Text(photoService.statusText.text)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
             if photoService.isBackingUp && photoService.totalToBackup > 0 {
-                Text("已确认 \(photoService.backedUpCount)/\(photoService.totalToBackup) · 处理中 \(photoService.active) · 失败 \(photoService.failedCount)")
+                Text(localized("Confirmed \(photoService.backedUpCount)/\(photoService.totalToBackup) · Active \(photoService.active) · Failed \(photoService.failedCount)", "已确认 \(photoService.backedUpCount)/\(photoService.totalToBackup) · 处理中 \(photoService.active) · 失败 \(photoService.failedCount)"))
                     .font(.caption.monospacedDigit())
             } else if !photoService.isBackingUp && photoService.remaining > 0 {
-                Text("上次队列还有 \(photoService.remaining) 项待核对或上传")
+                Text(localized("Pending from the last backup: \(photoService.remaining)", "上次队列还有 \(photoService.remaining) 项待核对或上传"))
                     .font(.caption)
-                Button("重新扫描相册（包含新增照片）") {
+                Button(localized("Scan for new photos", "重新扫描相册（包含新增照片）")) {
                     Task {
                         await photoService.startBackup(rescan: true)
                         await refreshServerStatus()
@@ -125,7 +126,7 @@ struct BackupHubView: View {
             }
 
             if photoService.isBackingUp && !photoService.backgroundAccepted {
-                Text("系统未批准持续后台运行，请保持前台。已提交的上传仍可在后台传输。")
+                Text(localized("Keep the app open. Only submitted uploads can continue in the background.", "系统未批准持续后台运行，请保持前台。已提交的上传仍可在后台传输。"))
                     .font(.caption).foregroundStyle(.orange)
             }
             if photoService.isBackingUp || photoService.progress > 0 {
@@ -140,7 +141,7 @@ struct BackupHubView: View {
                     }
                 } label: {
                     Label(
-                        photoService.isBackingUp ? "正在备份照片..." : (photoService.remaining > 0 ? "继续上次备份" : "立即备份新照片"),
+                        photoService.isBackingUp ? localized("Backing up photos…", "正在备份照片...") : (photoService.remaining > 0 ? localized("Resume backup", "继续上次备份") : localized("Back up new photos", "立即备份新照片")),
                         systemImage: "arrow.up.circle.fill"
                     )
                     .font(.body.bold())
@@ -151,7 +152,7 @@ struct BackupHubView: View {
                 .disabled(isBusy)
 
                 if photoService.isBackingUp {
-                    Button("暂停") {
+                    Button(localized("Pause", "暂停")) {
                         photoService.cancelBackup()
                     }
                     .buttonStyle(.bordered)
@@ -164,11 +165,11 @@ struct BackupHubView: View {
 
     private var fileBackupCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("任意文件备份（支持多选）", systemImage: "folder.badge.plus")
+            Label(localized("File backup", "任意文件备份（支持多选）"), systemImage: "folder.badge.plus")
                 .font(.headline)
                 .foregroundStyle(.orange)
 
-            Text(fileService.statusText)
+            Text(fileService.statusText.text)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -182,20 +183,20 @@ struct BackupHubView: View {
                     .foregroundStyle(.orange)
                 Text(
                     fileService.targetFolder.isEmpty
-                        ? "默认位置：FileBackup/年月"
-                        : (fileService.targetFolder == "." ? "目标：DataHub 根目录" : "目标：DataHub/\(fileService.targetFolder)")
+                        ? localized("Default: FileBackup/YYYY/MM", "默认位置：FileBackup/年月")
+                        : (fileService.targetFolder == "." ? localized("Destination: drive root", "目标：硬盘根目录") : localized("Destination: /\(fileService.targetFolder)", "目标：/\(fileService.targetFolder)"))
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 Spacer()
                 if !fileService.targetFolder.isEmpty {
-                    Button("默认") {
+                    Button(localized("Default", "默认")) {
                         fileService.targetFolder = ""
                     }
                     .font(.caption)
                 }
-                Button("选择位置") {
+                Button(localized("Choose folder", "选择位置")) {
                     Task {
                         await triggerWithConnectionCheck {
                             showFolderPicker = true
@@ -215,7 +216,7 @@ struct BackupHubView: View {
                 }
             } label: {
                 Label(
-                    fileService.isUploading ? "正在上传文件..." : "选择文件并备份",
+                    fileService.isUploading ? localized("Uploading files…", "正在上传文件...") : localized("Select files to back up", "选择文件并备份"),
                     systemImage: "doc.badge.arrow.up"
                 )
                 .font(.body.bold())

@@ -160,12 +160,12 @@ final class BackupRuntime {
     private var registered = false
     private var expiration: (() -> Void)?
     private var units: Int64 = 0
-    private var subtitle = "正在与 Mac 比对"
+    private var subtitle = localized("Checking against Mac", "正在与 Mac 比对")
 
     func describe(_ value: String) {
         guard value != subtitle else { return }
         subtitle = value
-        task?.updateTitle("相册备份", subtitle: value)
+        task?.updateTitle(localized("Photo backup", "相册备份"), subtitle: value)
     }
 
     func begin(expired: @escaping () -> Void) async -> Bool {
@@ -177,7 +177,7 @@ final class BackupRuntime {
                         return
                     }
                     self.task = job
-                    job.updateTitle("相册备份", subtitle: self.subtitle)
+                    job.updateTitle(localized("Photo backup", "相册备份"), subtitle: self.subtitle)
                     job.progress.totalUnitCount = 1000000000
                     job.progress.completedUnitCount = self.units
                     job.expirationHandler = {
@@ -192,9 +192,9 @@ final class BackupRuntime {
         }
         guard registered else { return false }
         units = 0
-        subtitle = "正在与 Mac 比对"
+        subtitle = localized("Checking against Mac", "正在与 Mac 比对")
         expiration = expired
-        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: "相册备份", subtitle: "正在与 Mac 比对")
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: localized("Photo backup", "相册备份"), subtitle: localized("Checking against Mac", "正在与 Mac 比对"))
         request.strategy = .fail
         do {
             try await BGTaskScheduler.shared.submitTaskRequest(request)

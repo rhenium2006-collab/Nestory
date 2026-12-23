@@ -1,0 +1,25 @@
+Nestory for Mac
+
+Drag Nestory to Applications and open it. This Apple silicon build is
+ad hoc signed and has not been notarized. Verify the source and checksum
+before opening it. Keep macOS security protections enabled.
+
+Pair a browser
+
+1. Open Web Access. For a local test, select Generate code, then Open in browser.
+2. For phone access, join the same Tailscale network on both devices.
+   Verify the Mac's Tailscale IPv4 address, then select Enable phone access.
+3. Generate a new code. Scan the QR code or open the displayed URL and
+   enter the code. Each code works once and expires after two minutes.
+   Keep codes and QR images private. Do not forward port 18765.
+
+Share files and messages
+
+Select Files to upload up to 2 GiB per file. Keep the page open during
+uploads. Select Open in Finder on the Mac to add files for download.
+All paired browsers can read shared files and recent messages.
+
+Disable phone access or restart the service to disconnect all browsers.
+Closing the window leaves Nestory running in the menu bar. After a restart,
+enable phone access again. Uninstalling Nestory leaves files in
+~/Library/Application Support/Nestory/Shared/.

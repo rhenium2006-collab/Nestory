@@ -145,19 +145,19 @@ def application(home: Path, secret: str, address: str, port: int):
 
     @app.post("/api/v1/drop/push-text")
     async def from_mac(body: Message):
-        return record("mac_to_phone", "text", "Mac 发送文本", body.content)
+        return record("mac_to_phone", "text", "Message from Mac", body.content)
 
     @app.post("/message")
     async def from_phone(body: Message):
-        return record("phone_to_mac", "text", "网页发送文本", body.content)
+        return record("phone_to_mac", "text", "Web message", body.content)
 
     def verify_folder():
         if shared.is_symlink() or not shared.is_dir():
-            raise HTTPException(409, "共享目录不可用")
+            raise HTTPException(409, "Shared folder unavailable")
 
     def safe_name(name):
         if not name or name[0] == "." or any(c in "/\\:" or ord(c) < 32 for c in name) or len(name.encode()) > 255:
-            raise HTTPException(400, "文件名不可用")
+            raise HTTPException(400, "Invalid filename")
         return name
 
     @app.get("/state")
@@ -182,7 +182,7 @@ def application(home: Path, secret: str, address: str, port: int):
         verify_folder()
         name = safe_name(name)
         if len(name.encode()) > 240:
-            raise HTTPException(400, "上传文件名过长")
+            raise HTTPException(400, "Filename too long")
         temp = shared / (".upload-" + secrets.token_hex(16))
         written = 0
         try:
@@ -190,7 +190,7 @@ def application(home: Path, secret: str, address: str, port: int):
                 async for chunk in request.stream():
                     written += len(chunk)
                     if written > MAX_FILE:
-                        raise HTTPException(413, "单个文件不能超过 2 GiB")
+                        raise HTTPException(413, "Each file must be 2 GiB or smaller.")
                     await output.write(chunk)
             dest = shared / name
             while True:
@@ -199,10 +199,10 @@ def application(home: Path, secret: str, address: str, port: int):
                     break
                 except FileExistsError:
                     dest = shared / (secrets.token_hex(4) + "-" + name)
-            record("phone_to_mac", "file", "网页上传", dest.name, dest, written)
+            record("phone_to_mac", "file", "Web upload", dest.name, dest, written)
             return {"name": dest.name}
         except OSError as exc:
-            raise HTTPException(507, "请检查 Mac 磁盘空间和共享目录权限") from exc
+            raise HTTPException(507, "Check free space and shared folder permissions on your Mac.") from exc
         finally:
             temp.unlink(missing_ok=True)
 

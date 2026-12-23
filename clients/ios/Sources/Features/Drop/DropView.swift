@@ -4,6 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct DropView: View {
+    @Environment(\.locale) private var locale
     @StateObject private var service = DropService()
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var showPhotoPicker = false
@@ -18,13 +19,13 @@ struct DropView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                if !service.statusText.isEmpty {
+                if !service.statusText.text.isEmpty {
                     HStack(spacing: 6) {
                         if service.isSending {
                             ProgressView()
                                 .controlSize(.small)
                         }
-                        Text(service.statusText)
+                        Text(service.statusText.text)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -41,10 +42,10 @@ struct DropView: View {
                                 Image(systemName: "bubble.left.and.bubble.right")
                                     .font(.system(size: 36))
                                     .foregroundStyle(.tertiary)
-                                Text("暂无传输记录")
+                                Text(localized("No transfers yet", "暂无传输记录"))
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.secondary)
-                                Text("在下方输入文字或点击 + 发送照片、文件到 Mac")
+                                Text(localized("Enter text below or tap + to send photos and files to your Mac.", "在下方输入文字或点击 + 发送照片、文件到 Mac"))
                                     .font(.caption)
                                     .foregroundStyle(.tertiary)
                             }
@@ -91,7 +92,7 @@ struct DropView: View {
 
                 bottomInputBar
             }
-            .navigationTitle("隔空快传")
+            .navigationTitle(localized("Transfers", "隔空快传"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -143,15 +144,15 @@ struct DropView: View {
                     Task { await service.sendFile(fileURL: url) }
                 }
             }
-            .alert("未连接到 Mac", isPresented: $showOfflineAlert) {
-                Button("打开 Tailscale") {
+            .alert(localized("Mac unavailable", "未连接到 Mac"), isPresented: $showOfflineAlert) {
+                Button(localized("Open Tailscale", "打开 Tailscale")) {
                     if let url = URL(string: "tailscale://") {
                         openURL(url)
                     }
                 }
-                Button("取消", role: .cancel) {}
+                Button(localized("Cancel", "取消"), role: .cancel) {}
             } message: {
-                Text("当前无法访问 Mac 服务端，请确认服务器已启动且网络或 Tailscale 连接正常。")
+                Text(localized("Check that the Mac server is running and your network or Tailscale is connected.", "当前无法访问 Mac 服务端，请确认服务器已启动且网络或 Tailscale 连接正常。"))
             }
         }
     }
@@ -168,7 +169,7 @@ struct DropView: View {
                         }
                     }
                 } label: {
-                    Label("发送照片/视频", systemImage: "photo")
+                    Label(localized("Send photos or videos", "发送照片/视频"), systemImage: "photo")
                 }
 
                 Button {
@@ -180,7 +181,7 @@ struct DropView: View {
                         }
                     }
                 } label: {
-                    Label("发送文件", systemImage: "doc")
+                    Label(localized("Send files", "发送文件"), systemImage: "doc")
                 }
             } label: {
                 Image(systemName: "plus.circle")
@@ -189,7 +190,7 @@ struct DropView: View {
             }
             .disabled(service.isSending)
 
-            TextField("发送文字或链接到 Mac...", text: $textInput, axis: .vertical)
+            TextField(localized("Send text or a link to Mac…", "发送文字或链接到 Mac..."), text: $textInput, axis: .vertical)
                 .focused($isInputFocused)
                 .lineLimit(1...4)
                 .padding(.horizontal, 12)
@@ -226,6 +227,7 @@ struct DropView: View {
 }
 
 private struct DropChatBubble: View {
+    @Environment(\.locale) private var locale
     let item: TransferFeedItem
     let isCopied: Bool
     let onCopy: () -> Void
@@ -238,7 +240,7 @@ private struct DropChatBubble: View {
                 HStack(spacing: 5) {
                     Image(systemName: item.iconName)
                         .font(.caption2)
-                    Text(item.title)
+                    Text(activityTitle(item.title))
                         .font(.caption2.weight(.medium))
                     if let sizeStr = item.formattedSize {
                         Text("· \(sizeStr)")

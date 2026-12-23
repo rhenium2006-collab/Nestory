@@ -18,14 +18,7 @@ router = APIRouter(
     dependencies=[Depends(verify_token)],
 )
 
-_downloads = Path.home() / "Downloads"
-DROP_DIR = _downloads / "NestoryDrop"
-try:
-    if not DROP_DIR.exists() and (_downloads / "MacMiniDrop").is_dir():
-        DROP_DIR = _downloads / "MacMiniDrop"
-except PermissionError:
-    # Downloads access may be unavailable until the first authorized transfer.
-    pass
+DROP_DIR = settings.LOCAL_DATA_DIR / "Transfers"
 
 
 def _inbox_path() -> Path:
@@ -49,13 +42,13 @@ def _save_inbox(items: list) -> None:
 
 
 def _notify_mac() -> None:
-    """在 Mac 右上角弹出系统通知"""
+    """Show a macOS notification."""
     try:
         subprocess.run(
             [
                 "osascript",
                 "-e",
-                'display notification "文件已保存至快传文件夹" with title "Nestory 隔空快传"',
+                'display notification "File saved to the transfer folder" with title "Nestory Transfers"',
             ],
             check=False,
         )
@@ -65,7 +58,7 @@ def _notify_mac() -> None:
 
 @router.post("/send")
 async def receive_drop(file: UploadFile = File(...)):
-    """接收手机发来的照片或文件，保存到 Mac 的快传文件夹"""
+    """Save a file from the phone to the transfer folder."""
     DROP_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = Path(file.filename or "drop_file.bin").name
 
@@ -89,7 +82,7 @@ async def receive_drop(file: UploadFile = File(...)):
     append_feed_event(
         direction="phone_to_mac",
         kind="file",
-        title="隔空快传文件",
+        title="File transfer",
         content=final_path.name,
         file_path=str(final_path),
         file_size=file_size,
@@ -99,14 +92,14 @@ async def receive_drop(file: UploadFile = File(...)):
 
 @router.post("/send-text")
 def receive_text_from_phone(content: str = Body(..., embed=True)):
-    """手机端发送文字或链接到 Mac"""
+    """Send text or a link to the Mac."""
     text = content.strip()
     if not text:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="内容不能为空")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Message cannot be empty")
     entry = append_feed_event(
         direction="phone_to_mac",
         kind="text",
-        title="手机发送文本",
+        title="Message from phone",
         content=text,
     )
     try:
@@ -114,7 +107,7 @@ def receive_text_from_phone(content: str = Body(..., embed=True)):
             [
                 "osascript",
                 "-e",
-                'display notification "收到手机发来的文本消息" with title "Nestory 传输助手"',
+                'display notification "New message from your phone" with title "Nestory Transfers"',
             ],
             check=False,
         )
@@ -125,10 +118,10 @@ def receive_text_from_phone(content: str = Body(..., embed=True)):
 
 @router.post("/push-text")
 def push_text_to_phone(content: str = Body(..., embed=True)):
-    """Mac 端发送文字或链接到手机收件箱"""
+    """Send text or a link to the phone inbox."""
     text = content.strip()
     if not text:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="内容不能为空")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Message cannot be empty")
     entry = {
         "id": uuid.uuid4().hex[:12],
         "content": text,
@@ -139,7 +132,7 @@ def push_text_to_phone(content: str = Body(..., embed=True)):
     append_feed_event(
         direction="mac_to_phone",
         kind="text",
-        title="Mac 发送文本",
+        title="Message from Mac",
         content=text,
     )
     return entry
@@ -147,27 +140,27 @@ def push_text_to_phone(content: str = Body(..., embed=True)):
 
 @router.get("/feed")
 def get_transfer_feed(limit: int = 80):
-    """获取传输助手时间线记录"""
+    """Read recent activity."""
     items = load_feed()
     return {"items": items[-limit:]}
 
 
 @router.delete("/feed")
 def clear_transfer_feed():
-    """清空传输助手时间线"""
+    """Clear activity history."""
     clear_feed()
     return {"status": "cleared"}
 
 
 @router.get("/inbox")
 def get_inbox():
-    """手机端获取 Mac 发来的文字/链接"""
+    """List messages from the Mac."""
     return {"items": _load_inbox()}
 
 
 @router.delete("/inbox/{item_id}")
 def delete_inbox_item(item_id: str):
-    """删除收件箱中的指定条目"""
+    """Delete an inbox item."""
     with records_lock:
         items = [it for it in _load_inbox() if it.get("id") != item_id]
         _save_inbox(items)

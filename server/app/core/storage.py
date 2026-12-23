@@ -5,7 +5,7 @@ from app.core.config import settings
 
 
 def check_external_storage() -> dict:
-    """确认外接硬盘已真实挂载且专用目录存在，防止误写进内置 SSD"""
+    """Verify the external mount and backup folder before writing."""
     volume = settings.EXTERNAL_VOLUME_PATH
     backup_dir = settings.PHOTO_BACKUP_DIR
 

@@ -24,12 +24,12 @@ app.include_router(drop_router, prefix="/api/v1")
 
 @app.exception_handler(PermissionError)
 async def storage_denied(request, exc):
-    return JSONResponse(status_code=403, content={"detail": "Mac 服务没有目录读写权限，请检查外接盘与服务账户权限"})
+    return JSONResponse(status_code=403, content={"detail": "Check drive and folder permissions for the Mac service account."})
 
 @app.exception_handler(OSError)
 async def storage_failure(request, exc):
     if exc.errno in (errno.ENOSPC, errno.EDQUOT):
-        return JSONResponse(status_code=507, content={"detail": "Mac 存储空间不足"})
+        return JSONResponse(status_code=507, content={"detail": "Not enough space on Mac"})
     if exc.errno == errno.EROFS:
-        return JSONResponse(status_code=403, content={"detail": "存储卷只读"})
+        return JSONResponse(status_code=403, content={"detail": "Drive is read-only"})
     raise exc

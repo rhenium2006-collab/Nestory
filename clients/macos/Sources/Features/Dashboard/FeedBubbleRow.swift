@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FeedBubbleRow: View {
+    @Environment(\.locale) private var locale
     let item: TransferFeedItem
     @ObservedObject var manager: NestoryManager
 
@@ -12,7 +13,7 @@ struct FeedBubbleRow: View {
                 HStack(spacing: 6) {
                     Image(systemName: item.iconName + ".fill")
                         .font(.caption)
-                    Text(item.title)
+                    Text(activityTitle(item.title))
                         .font(.caption.weight(.medium))
                     if let sizeStr = item.formattedSize {
                         Text("· \(sizeStr)")
@@ -39,7 +40,7 @@ struct FeedBubbleRow: View {
                                 .frame(width: 22, height: 22)
                         }
                         .buttonStyle(.plain)
-                        .help("复制")
+                        .help(localized("Copy", "复制"))
                     }
                 }
 
@@ -57,7 +58,7 @@ struct FeedBubbleRow: View {
                         Button {
                             NSWorkspace.shared.open(URL(fileURLWithPath: path))
                         } label: {
-                            Label("打开", systemImage: "arrow.up.right.square")
+                            Label(localized("Open", "打开"), systemImage: "arrow.up.right.square")
                                 .font(.caption)
                         }
                         .buttonStyle(.bordered)
